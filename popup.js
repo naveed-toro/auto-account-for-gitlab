@@ -73,9 +73,8 @@ function draw(s) {
     }
   }
 
-  // A second account is added once there is a first; with just one, that is the next step.
-  $('addAnother').hidden = $('addHint').hidden = !s.accounts.length;
-  $('next').hidden = s.accounts.length !== 1;
+  // A second account is added once there is a first: one quiet line at the bottom, its why in the tooltip.
+  $('addAnother').hidden = !s.accounts.length;
 
   // Accounts
   const list = $('accounts');

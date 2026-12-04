@@ -35,8 +35,8 @@
   .muted { color: #737278; }
   input, select { font: inherit; padding: 4px 6px; border: 1px solid #bfbfc3; border-radius: 5px; min-width: 0; }
   .add { display: flex; gap: 6px; margin-top: 6px; }
-  .hint { font-size: 12px; margin: 4px 2px 0; }
-  .next { margin: 10px 2px 2px; }
+  button.add { display: block; width: 100%; text-align: left; margin-top: 10px; padding: 9px 2px 0; border: none; border-top: 1px solid #ececef; border-radius: 0; background: none; color: #6b4fbb; font: inherit; cursor: pointer; }
+  button.add:hover, button.add:focus-visible { text-decoration: underline; outline: none; }
   .projrow { display: flex; align-items: center; gap: 2px; }
   .proj { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 5px 6px; margin-left: -6px; border-radius: 5px; color: inherit; text-decoration: none; }
   .proj:hover, .proj:focus-visible { background: #f4f0ff; outline: none; }
@@ -85,9 +85,7 @@
     <div id="recent"></div>
     <div class="muted" id="recentEmpty">Projects and merge requests you open on GitLab show up here, one click away.</div>
   </section>
-  <div class="next" id="next">Add your other GitLab account. Then every link opens with the account that can see it.</div>
-  <button class="primary" id="addAnother">+ Add another account</button>
-  <div class="hint muted" id="addHint">Keeps this account signed in. GitLab's own Sign out ends it.</div>
+  <button class="add" id="addAnother" title="Opens GitLab's sign-in for another account and keeps this one saved. Use it instead of GitLab's own Sign out, which would end this account's saved session.">+ Add another account</button>
 
   <section id="rulesBox">
     <h2>Which address opens with which account</h2>
