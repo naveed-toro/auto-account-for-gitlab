@@ -37,7 +37,7 @@ Auto Account for GitLab ends that. Click the link, and the page opens with the a
 
 HOW IT WORKS
 • Sign in to each of your gitlab.com accounts once. Each is remembered on its own and stays ready to use.
-• The first time a link gives a 404, the extension tries your other accounts. The one that opens the page is remembered for that group.
+• The first time a link gives a 404, the extension tries your other accounts. The one that opens the page is remembered for that group. If that account later loses access, the one that can open it takes over. Nothing to set up.
 • Next time, it switches straight away. No 404 on the way.
 • If none of your accounts can open a page, you go back to the account you started with, and the menu offers to add the account that can: sign in, and the page opens with it.
 • The menu lists your recent projects from all your accounts, with the merge requests you opened in each and where they stand: waiting for review, approved, merged. One click opens one with the right account.

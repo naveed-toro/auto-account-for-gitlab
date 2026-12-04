@@ -11,7 +11,7 @@ Now I just click the link. If it belongs to the other account, the extension swi
 ## What it does
 
 - **Remembers your accounts on its own.** Sign in once; the account stays signed in, ready to use.
-- **Learns which group belongs to which account.** The first time a link gives a 404, it tries your other accounts. The one that opens the page is remembered for that group.
+- **Learns which group belongs to which account.** The first time a link gives a 404, it tries your other accounts. The one that opens the page is remembered for that group. If that account later can't open a page there, the others are tried again, and the one that can takes over.
 - **Switches straight away next time.** No 404 on the way.
 - **Your recent projects and merge requests, from every account.** The menu lists the projects you opened last, each with the account that opened it. Under each project are the merge requests you opened there, with one word for where each stands: *Waiting for review*, *Approved*, *Changes requested*, *Merged* and so on. An open one stays until it is merged or closed; a finished one goes away a day after you've seen it in the menu. Like a folder, a project with merge requests opens and closes their list with a click, and ↗ beside it opens the project. Everything opens with the right account; ✕ takes it off the list.
 - **Knows a real 404.** If none of your accounts can open the page, it puts you back on the account you started with.

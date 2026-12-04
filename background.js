@@ -414,6 +414,9 @@ async function switchForRule(d) {
   const st = await getState();
   const target = st.rules[ns];
   if (!target || !st.accounts[target] || st.active === target) return;
+  // The page is being retried with another account because the rule's own failed: let it.
+  const p = pending.get(d.tabId);
+  if (p && p.switched && p.ns === ns && Date.now() - p.t < 30000) return;
   if ((await pausedUntil()) || !mayReload(d.tabId)) return;
   if (await switchTo(target)) chrome.tabs.update(d.tabId, { url: d.url });
 }
@@ -463,6 +466,8 @@ async function returnAfterAdding(tabId, me) {
 }
 
 // --- A page that answers 404: try the other accounts, remember what works ----
+// Also when the group's remembered account fails: access changes, and whichever account opens it now
+// becomes the group's account.
 async function handle404(d) {
   const ns = namespaceOf(d.url);
   if (!ns) return;
@@ -474,7 +479,6 @@ async function handle404(d) {
 
   const me = await identify();
   if (me && me !== st.active) await setActive(me);
-  if (st.rules[ns] && st.rules[ns] === me) { pending.delete(d.tabId); return; } // real 404
 
   let p = pending.get(d.tabId);
   if (!p || p.ns !== ns || Date.now() - p.t > 30000) {
