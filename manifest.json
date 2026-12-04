@@ -3,7 +3,7 @@
   "name": "Auto Account for GitLab",
   "version": "1.0.0",
   "description": "Remembers several gitlab.com accounts and opens every link with the account that has access to it.",
-  "permissions": ["cookies", "storage", "webRequest"],
+  "permissions": ["alarms", "cookies", "storage", "webRequest"],
   "host_permissions": ["https://gitlab.com/*"],
   "icons": {
     "16": "icons/icon16.png",

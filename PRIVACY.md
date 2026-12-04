@@ -9,7 +9,7 @@ The short version: everything the extension knows stays in your browser, on your
 The extension keeps this in your browser's local extension storage:
 
 - **Your saved accounts.** For each account you sign in with: its gitlab.com cookies (this is what keeps you signed in), its username, and when it was saved.
-- **Recent projects and merge requests.** The address of the last 10 projects you opened on gitlab.com (like `my-company/web-app`), the merge requests you opened there (number, title, target branch and where it stands), which account opened each, and which projects' merge request lists you closed. A merge request is dropped 3 days after it is merged or closed and you last opened it.
+- **Recent projects and merge requests.** The address of the last 10 projects you opened on gitlab.com (like `my-company/web-app`), the merge requests you opened there (number, title, target branch and where it stands), which account opened each, and which projects' merge request lists you closed. An open merge request stays until it is merged or closed; a finished one is dropped a day after you've seen it in the extension menu. For the toolbar badge, it also notes which ones changed since you last opened the menu.
 - **Which address opens with which account.** The first part of a gitlab.com address (a group or user name, like `my-company`) and the account that can open it.
 - **Which account is in use right now.**
 
@@ -22,11 +22,15 @@ It does not read any other site, and it can't see the addresses of your other ta
 
 ## Who it talks to
 
-Only gitlab.com itself: to ask which account is signed in and, when you open the menu, where the merge requests in your list stand. There are no other servers, no analytics, and no tracking. I have no server that receives anything from the extension.
+Only gitlab.com itself, through GitLab's own API with your gitlab.com session: to ask which account is signed in, and where the merge requests in your list stand. That is asked when you open the extension menu, and every 5 minutes in the background while one of them is still open, only for the account signed in. When none is open, nothing is asked in the background. There are no other servers, no analytics, and no tracking. I have no server that receives anything from the extension.
 
 ## Sharing
 
 Nothing is shared, sold or transferred to anyone.
+
+## Limited Use
+
+The use of information received by this extension adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements. It is used only for the features described here.
 
 ## Security
 

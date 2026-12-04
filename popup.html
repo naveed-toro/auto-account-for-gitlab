@@ -57,12 +57,23 @@
   .mr:hover, .mr:focus-visible { background: #f4f0ff; outline: none; }
   .mr .top { display: flex; align-items: baseline; gap: 8px; }
   .mr .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mr .sub { font-size: 12px; }
+  .mr .sub { font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
+  .mr .sub .leaves { font-size: 11px; font-style: italic; white-space: nowrap; padding-right: 2px; }
   .st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; white-space: nowrap; background: #f0f0f2; color: #626168; }
   .st-merged, .st-approved { background: #e3f4e8; color: #1d6b38; }
   .st-changes { background: #fdf1dd; color: #94520a; }
   .st-conflict { background: #fde8e7; color: #b42318; }
   .st-reviewed { background: #e8f0fd; color: #1f5fbf; }
+  h2 .checked { float: right; text-transform: none; letter-spacing: 0; font-weight: normal; }
+  .mrrow.news.good .mr { background: #e9f5ec; }
+  .mrrow.news.needs .mr { background: #fdf1dd; }
+  .mrrow.news .st { background: #fff; }
+  .mrrow.news .title::before, .count.news::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 6px 1px 0; }
+  .news.good .title::before, .count.news.good::before { background: #2e7d32; }
+  .news.needs .title::before, .count.news.needs::before { background: #b45f06; }
+  .mrrow.done .title { color: #737278; }
+  .mrrow.done .st { background: #f0f0f2; color: #737278; }
+  .mrrow.done .st-merged { background: #eef6f0; color: #3d7a4f; }
 </style>
 </head>
 <body>
@@ -70,7 +81,7 @@
   <div id="note"></div>
   <div id="accounts"></div>
   <section id="recentBox">
-    <h2>Recent projects</h2>
+    <h2>Recent projects <span id="checked" class="checked"></span></h2>
     <div id="recent"></div>
     <div class="muted" id="recentEmpty">Projects and merge requests you open on GitLab show up here, one click away.</div>
   </section>

@@ -41,11 +41,12 @@ HOW IT WORKS
 • Next time, it switches straight away. No 404 on the way.
 • If none of your accounts can open a page, you go back to the account you started with.
 • The menu lists your recent projects from all your accounts, with the merge requests you opened in each and where they stand: waiting for review, approved, merged. One click opens one with the right account.
-• The toolbar badge always shows which account is in use. One click in the menu switches by hand.
+• When one of your merge requests moves on, the toolbar badge shows it: green when approved or merged, orange when it needs you. A finished one leaves the list a day after you've seen it.
+• Otherwise the toolbar badge shows which account is in use. One click in the menu switches by hand.
 
 YOUR DATA STAYS WITH YOU
 • Your saved accounts stay in your browser, on your computer. Nothing is sent to the developer or anyone else.
-• The extension talks only to gitlab.com, to ask which account is signed in and where your merge requests stand. No analytics, no tracking.
+• The extension talks only to gitlab.com, to ask which account is signed in and where the merge requests in your list stand (every 5 minutes while one is open). No analytics, no tracking.
 • It works only on gitlab.com and can't see any other site.
 
 OPEN SOURCE
@@ -67,7 +68,13 @@ https://github.com/naveed-toro/auto-account-for-gitlab
 **Single purpose**
 
 ```
-Switch between saved gitlab.com accounts automatically, so every GitLab link opens with the account that can access it.
+Work on gitlab.com with your accounts: every GitLab link opens with the saved account that can access it, and the projects and merge requests you opened stay one click away, with where each merge request stands.
+```
+
+**Why `alarms`**
+
+```
+While a merge request in the user's list is still open, the extension asks gitlab.com every 5 minutes where it stands, so the toolbar badge can tell the user when it is approved, merged or needs them. The alarm is removed when no open merge request is left.
 ```
 
 **Why `cookies`**
@@ -79,7 +86,7 @@ To save each gitlab.com account's sign-in cookies and swap them when the user sw
 **Why `storage`**
 
 ```
-To keep the user's saved accounts and the group-to-account rules on the user's own device.
+To keep the user's saved accounts, the group-to-account rules, and the recent projects and merge requests on the user's own device.
 ```
 
 **Why `webRequest`**
@@ -91,7 +98,7 @@ To notice when a gitlab.com page starts loading, so the extension can switch to 
 **Why the host permission `https://gitlab.com/*`**
 
 ```
-The extension works only on gitlab.com. It reads and sets gitlab.com cookies, watches gitlab.com page loads, and asks gitlab.com which account is signed in and where the merge requests the user opened stand.
+The extension works only on gitlab.com. It reads and sets gitlab.com cookies, watches gitlab.com page loads, and asks gitlab.com's API which account is signed in and where the merge requests the user opened stand.
 ```
 
 **Remote code**

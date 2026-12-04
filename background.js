@@ -77,15 +77,18 @@ function mrOf(urlStr) {
 
 // The merge requests opened here (GitLab opens one's page as soon as it is created), newest first,
 // each with the account that opened it and, once GitLab was asked, where it stands.
-// One stays until 3 days after it is merged or closed and was last opened, or until ✕: one merged long
-// ago and opened today (say, from a ticket) is shown as merged.
+// An open one stays until it is merged or closed. A finished one stays until its result has been seen
+// in the menu, then one more day (from the last time it was opened, if later), or until ✕.
 const MR_KEEP = 30;
-const MR_DONE_MS = 3 * 86400000;
-const MR_TTL_MS = 60000; // GitLab is asked only when the menu opens, at most once a minute per account
+const MR_SEEN_MS = 86400000;
+const MR_TTL_MS = 60000; // at most once a minute per account when the menu opens
+const MR_EVERY_MIN = 5; // and every 5 minutes in the background, while one is still open
+const GOOD_NEWS = ['approved', 'merged'];
+const NEEDS_YOU = ['changes', 'reviewed', 'conflict', 'closed'];
 
 const sameMr = (a, b) => a.iid === b.iid && a.project.toLowerCase() === b.project.toLowerCase();
-const mrGone = (m) => m.finishedAt && Date.now() - Math.max(m.finishedAt, m.at) > MR_DONE_MS;
-// The ones the menu shows: of saved accounts, and not finished for 3 days yet.
+const mrGone = (m) => m.finishedAt && m.seenDoneAt && Date.now() - Math.max(m.seenDoneAt, m.at) > MR_SEEN_MS;
+// The ones the menu shows: of saved accounts, and not gone yet.
 const shownMrs = (st) => st.mergeRequests.filter((m) => st.accounts[m.account] && !mrGone(m));
 
 async function addMr(url, account, at = Date.now()) {
@@ -96,6 +99,16 @@ async function addMr(url, account, at = Date.now()) {
   const rest = mrs.filter((m) => !sameMr(m, mr) && !mrGone(m));
   const next = [...rest, { ...old, ...mr, account, at }].sort((a, b) => b.at - a.at);
   await chrome.storage.local.set({ mergeRequests: next.slice(0, MR_KEEP) });
+  await scheduleChecks();
+}
+
+// Checks in the background only while there is an open merge request to follow.
+async function scheduleChecks() {
+  const st = await getState();
+  const follow = st.mergeRequests.some((m) => st.accounts[m.account] && !m.finishedAt);
+  const set = await chrome.alarms.get('mrs');
+  if (follow && !set) await chrome.alarms.create('mrs', { periodInMinutes: MR_EVERY_MIN });
+  if (!follow && set) await chrome.alarms.clear('mrs');
 }
 
 // A page load can go unseen: the browser may not wake the extension in time, or GitLab may have asked us
@@ -180,11 +193,22 @@ async function refreshMrs(account) {
     if (!f) return { ...m, checkedAt }; // asked, so not asked again at once; it keeps what it had
     const n = { ...m, title: f.title, target: f.target, status: f.status, finishedAt: f.finishedAt, checkedAt };
     if (['title', 'target', 'status', 'finishedAt'].some((k) => n[k] !== m[k])) changed = true;
+    // News: it moved on since GitLab was last asked (the first answer, for one just opened, is not news).
+    if (m.status && n.status !== m.status && [...GOOD_NEWS, ...NEEDS_YOU].includes(n.status)) n.news = true;
     return n;
   });
   await chrome.storage.local.set({ mergeRequests: next.filter((m) => !mrGone(m)) });
+  await showBadge();
+  await scheduleChecks();
   return changed;
 }
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name !== 'mrs') return;
+  const me = await identify(); // nobody, while GitLab has us paused and the session is unknown
+  if (me) await refreshMrs(me);
+  await scheduleChecks();
+});
 
 // --- Safeguards: the extension must never push GitLab into rate-limiting the user ---
 
@@ -350,12 +374,17 @@ function badgeText(name, names) {
   return (newWord ? rest.slice(0, 2) : letters(name)[0] + rest[0]).toUpperCase();
 }
 
+// The badge: how many merge requests changed since the menu was last opened (green: approved or merged;
+// orange: one needs you), else the letters of the account in use.
 async function showBadge() {
-  const { active, accounts } = await getState();
+  const { active, accounts, mergeRequests } = await getState();
+  const news = mergeRequests.filter((m) => m.news && accounts[m.account]);
+  const needsYou = news.some((m) => NEEDS_YOU.includes(m.status));
+  const who = active ? 'GitLab: ' + active : 'Auto Account for GitLab';
   try {
-    await chrome.action.setBadgeBackgroundColor({ color: '#2f2f35' });
-    await chrome.action.setBadgeText({ text: active ? badgeText(active, Object.keys(accounts)) : '' });
-    await chrome.action.setTitle({ title: active ? 'GitLab: ' + active : 'Auto Account for GitLab' });
+    await chrome.action.setBadgeBackgroundColor({ color: !news.length ? '#2f2f35' : needsYou ? '#b45f06' : '#2e7d32' });
+    await chrome.action.setBadgeText({ text: news.length ? String(news.length) : active ? badgeText(active, Object.keys(accounts)) : '' });
+    await chrome.action.setTitle({ title: news.length ? `${who}. ${news.length} merge request${news.length > 1 ? 's' : ''} changed` : who });
   } catch {}
 }
 
@@ -500,6 +529,7 @@ const commands = {
       rules: st.rules,
       recent: st.recent.filter((r) => st.accounts[r.account]),
       mrs: shownMrs(st),
+      checkedAt: ((await chrome.storage.session.get('mrsAsked')).mrsAsked || {})[st.active] || 0,
       folded: st.folded, // projects whose merge requests are folded away in the menu
       here: url ? namespaceOf(url) : null, // group of the tab the popup was opened on
       paused: await pausedUntil(), // when GitLab asked to slow down: time it ends
@@ -551,6 +581,8 @@ const commands = {
     const other = (p) => p.toLowerCase() !== path.toLowerCase();
     await chrome.storage.local.set({ recent: recent.filter((r) => other(r.path)),
       mergeRequests: mrs.filter((m) => other(m.project)), folded: folded.filter(other) });
+    await showBadge();
+    await scheduleChecks();
     return { ok: true };
   },
   // The arrow before a project folds its merge requests away, or opens them again.
@@ -566,7 +598,8 @@ const commands = {
   async mergeRequests() {
     const me = await identify();
     const changed = me ? await refreshMrs(me) : false;
-    return { changed, mrs: shownMrs(await getState()) };
+    const checkedAt = ((await chrome.storage.session.get('mrsAsked')).mrsAsked || {})[me] || 0;
+    return { changed, mrs: shownMrs(await getState()), checkedAt };
   },
   async openMr({ project, iid }) {
     const item = (await getState()).mergeRequests.find((m) => sameMr(m, { project, iid }));
@@ -577,6 +610,21 @@ const commands = {
   async forgetMr({ project, iid }) {
     const { mergeRequests: mrs } = await getState();
     await chrome.storage.local.set({ mergeRequests: mrs.filter((m) => !sameMr(m, { project, iid })) });
+    await showBadge();
+    await scheduleChecks();
+    return { ok: true };
+  },
+  // The menu showed these merge requests: their news is seen, and a finished one starts its last day.
+  async seen({ shown = [] }) {
+    const { mergeRequests: mrs } = await getState();
+    const now = Date.now();
+    const next = mrs.map((m) => {
+      if (!shown.some((x) => sameMr(x, m))) return m;
+      const { news, ...rest } = m;
+      return m.finishedAt && !m.seenDoneAt ? { ...rest, seenDoneAt: now } : rest;
+    });
+    await chrome.storage.local.set({ mergeRequests: next });
+    await showBadge();
     return { ok: true };
   },
   async switch({ name }) {
@@ -597,6 +645,7 @@ const commands = {
     await chrome.storage.local.set({ accounts: st.accounts, rules: st.rules, removed, recent, mergeRequests: mrs });
     if (st.active === name) await setActive(null);
     await showBadge();
+    await scheduleChecks();
     return { ok: true };
   },
   async setRule({ ns, name }) {
@@ -624,5 +673,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   return true;
 });
 
-// Restore the badge when the browser starts.
+// Restore the badge, and the background check if one is to be followed, when the browser starts
+// (a browser may drop alarms on restart; listening here wakes the worker at start-up to set it again).
+chrome.runtime.onStartup.addListener(() => {});
 showBadge();
+scheduleChecks();

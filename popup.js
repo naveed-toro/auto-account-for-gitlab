@@ -22,7 +22,9 @@ async function render() {
     if (id === renderId) draw(full);
     // Where the merge requests stand, asked of GitLab only now, so the menu never waits for it.
     const fresh = answer(await send({ type: 'mergeRequests' }));
-    if (id === renderId && fresh.changed) draw({ ...full, mrs: fresh.mrs });
+    if (id === renderId && (fresh.changed || fresh.checkedAt !== full.checkedAt)) draw({ ...full, mrs: fresh.mrs, checkedAt: fresh.checkedAt });
+    // What was on screen has been seen: its news, and the result of a finished one.
+    if (id === renderId) await send({ type: 'seen', shown: [...document.querySelectorAll('.mrrow')].map((r) => ({ project: r.dataset.project, iid: Number(r.dataset.iid) })) });
   } catch (e) {
     // Said, not hidden: a menu that silently shows old data is worse than one that says what broke.
     $('note').replaceChildren(el('div', { className: 'note' }, el('b', {}, 'Something went wrong: '), String(e.message || e)));
@@ -109,6 +111,9 @@ function draw(s) {
   // The five newest projects, and any older one that still has a merge request to follow.
   const projects = [...groups.values()].sort((a, b) => b.at - a.at).filter((g, i) => i < 5 || g.mrs.length);
   const anyMrs = projects.some((g) => g.mrs.length);
+  // While one is still open, it says when GitLab was last asked: what it follows, and how fresh.
+  const following = (s.mrs || []).some((m) => m.account === s.active && !m.finishedAt);
+  $('checked').textContent = following && s.checkedAt ? 'checked ' + ago(s.checkedAt) : '';
   $('recentBox').hidden = !s.accounts.length;
   $('recentEmpty').hidden = Boolean(projects.length);
   $('recent').replaceChildren(...projects.map((g) => {
@@ -120,7 +125,7 @@ function draw(s) {
     const inner = [
       anyMrs ? el('span', { className: 'chev' + (n ? '' : ' none') }) : '',
       el('span', { className: 'path' }, el('span', { className: 'muted' }, g.path.slice(0, cut)), el('b', {}, g.path.slice(cut))),
-      n && !open ? el('span', { className: 'count muted' }, n + (n === 1 ? ' merge request' : ' merge requests')) : '',
+      n && !open ? el('span', { className: 'count muted' + newsClass(g.mrs) }, n + (n === 1 ? ' merge request' : ' merge requests')) : '',
       several ? el('span', { className: 'acc muted' }, g.account) : '',
     ];
     const row = n
@@ -191,9 +196,20 @@ function draw(s) {
 }
 
 // A merge request under its project: its title, where it stands, and the branch it goes to.
+// News is green when it is good (approved, merged), orange when it needs you.
+const NEEDS_YOU = ['changes', 'reviewed', 'conflict', 'closed'];
+function newsClass(mrs) {
+  const news = mrs.filter((m) => m.news);
+  return !news.length ? '' : news.some((m) => NEEDS_YOU.includes(m.status)) ? ' news needs' : ' news good';
+}
+
+// A merge request under its project: its title, where it stands, and the branch it goes to. One that
+// changed is lit up once; a finished one is quiet and says when it leaves the list.
 function mrRow(m) {
   const ref = '!' + m.iid;
-  return el('div', { className: 'mrrow' },
+  const base = m.target ? `${ref} → ${m.target}` : ref;
+  const left = m.finishedAt ? 86400000 - (Date.now() - Math.max(m.seenDoneAt || Date.now(), m.at)) : 0;
+  const row = el('div', { className: 'mrrow' + newsClass([m]) + (m.finishedAt ? ' done' : '') },
     el('a', {
       className: 'mr', href: `https://gitlab.com/${m.project}/-/merge_requests/${m.iid}`, title: 'Open merge request ' + ref,
       onclick: (e) => { e.preventDefault(); openMr(m); },
@@ -201,8 +217,16 @@ function mrRow(m) {
       el('div', { className: 'top' },
         el('span', { className: 'title' }, m.title || 'Merge request ' + ref),
         m.status ? el('span', { className: 'st st-' + m.status }, MR_STATUS[m.status] || m.status) : ''),
-      el('div', { className: 'sub muted' }, m.target ? `${ref} → ${m.target}` : ref)),
+      el('div', { className: 'sub muted' }, el('span', {}, base),
+        m.finishedAt ? el('span', { className: 'leaves' }, `goes away ${left > 12 * 3600000 ? 'tomorrow' : 'today'}`) : '')),
     el('button', { className: 'x', title: 'Remove from this list', onclick: () => act({ type: 'forgetMr', project: m.project, iid: m.iid }) }, '✕'));
+  Object.assign(row.dataset, { project: m.project, iid: m.iid });
+  return row;
+}
+
+function ago(t) {
+  const min = Math.floor((Date.now() - t) / 60000);
+  return min < 1 ? 'just now' : min < 60 ? min + ' min ago' : Math.floor(min / 60) + ' h ago';
 }
 
 // A rule reads as the addresses it covers: gitlab.com/acme/…
