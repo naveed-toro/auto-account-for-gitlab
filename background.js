@@ -255,7 +255,7 @@ chrome.tabs.onRemoved.addListener((id) => pending.delete(id));
 
 // --- Popup commands ---------------------------------------------------------
 const commands = {
-  async state() {
+  async state({ url }) {
     const me = await identify();
     const st = await getState();
     if (me !== st.active) await setActive(me);
@@ -268,6 +268,7 @@ const commands = {
       awaitingNew: st.awaitingNew,
       accounts: Object.entries(st.accounts).map(([name, a]) => ({ name, savedAt: a.savedAt })),
       rules: st.rules,
+      here: url ? namespaceOf(url) : null, // group of the tab the popup was opened on
     };
   },
   async save({ name }) {

@@ -8,7 +8,9 @@ function el(tag, props, ...kids) {
 }
 
 async function render() {
-  const s = await send({ type: 'state' });
+  // The URL is readable only on gitlab.com tabs (host permission); elsewhere it is undefined.
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const s = await send({ type: 'state', url: tab && tab.url });
 
   // Notice area
   const note = $('note');
@@ -68,27 +70,40 @@ async function render() {
       );
       continue;
     }
+    const here = ns === s.here;
     rules.append(
-      el('div', { className: 'rule' },
+      el('div', { className: 'rule' + (here ? ' here' : '') },
         el('a', {
           className: 'open', href: 'https://gitlab.com/' + encodeURIComponent(ns),
           target: '_blank', title: 'Open gitlab.com/' + ns + ' as ' + name,
         },
           el('code', {}, ns),
-          el('span', { className: 'muted' }, '→ ' + name),
           el('span', { className: 'go', ariaHidden: 'true' }, '↗')),
+        here ? el('span', { className: 'tag', title: 'The tab you are on is in this group' }, 'this page') : '',
+        el('span', { className: 'muted' }, '→ ' + name),
         el('button', { className: 'x', title: 'Remove', onclick: () => removeRule(ns, name) }, '✕'))
     );
   }
 
-  const sel = $('acc');
-  sel.replaceChildren(...s.accounts.map((a) => el('option', { value: a.name }, a.name)));
+  const addSel = $('acc');
+  addSel.replaceChildren(...s.accounts.map((a) => el('option', { value: a.name }, a.name)));
+
+  // Opened on a group with no rule yet: fill the add row with it and the account in use.
+  if (!prefilled) {
+    prefilled = true;
+    if (s.here && !(s.here in s.rules) && !$('ns').value) {
+      $('ns').value = s.here;
+      if (s.active) addSel.value = s.active;
+    }
+  }
 }
 
 async function act(msg) {
   await send(msg);
   render();
 }
+
+let prefilled = false;
 
 // A removed rule can be brought back for a few seconds.
 let removed = null;
