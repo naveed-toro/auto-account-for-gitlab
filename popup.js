@@ -52,8 +52,9 @@ function draw(s) {
     }
   }
 
-  // A second account is added once there is a first.
+  // A second account is added once there is a first; with just one, that is the next step.
   $('addAnother').hidden = $('addHint').hidden = !s.accounts.length;
+  $('next').hidden = s.accounts.length !== 1;
 
   // Accounts
   const list = $('accounts');
@@ -81,11 +82,10 @@ function draw(s) {
   entries.sort((a, b) => a[0].localeCompare(b[0]));
   // With one account every link opens with it: rules start to matter at two.
   const twoAccounts = s.accounts.length >= 2;
+  $('rulesBox').hidden = !twoAccounts && !entries.length;
   $('addRow').hidden = !twoAccounts;
   if (!entries.length) {
-    rules.append(el('div', { className: 'muted' }, twoAccounts
-      ? 'Nothing yet — learned automatically the first time a link opens.'
-      : 'With two accounts saved, each group learns its account the first time one of its links opens.'));
+    rules.append(el('div', { className: 'muted' }, 'Nothing yet — learned automatically the first time a link opens.'));
   }
   for (const [ns, name, isRemoved] of entries) {
     if (isRemoved) {
