@@ -50,19 +50,34 @@ async function render() {
     );
   }
 
-  // Rules
+  // Rules: sorted, so a removed rule's Undo bar sits where the rule was.
   const rules = $('rules');
   rules.replaceChildren();
   const entries = Object.entries(s.rules);
+  if (removed && !(removed.ns in s.rules)) entries.push([removed.ns, removed.name, true]);
+  entries.sort((a, b) => a[0].localeCompare(b[0]));
   if (!entries.length) {
     rules.append(el('div', { className: 'muted' }, 'Nothing yet — learned automatically the first time a link opens.'));
   }
-  for (const [ns, name] of entries) {
+  for (const [ns, name, isRemoved] of entries) {
+    if (isRemoved) {
+      rules.append(
+        el('div', { className: 'undo' },
+          el('span', {}, 'Removed ', el('code', {}, ns)),
+          el('button', { onclick: undoRemove }, 'Undo'))
+      );
+      continue;
+    }
     rules.append(
       el('div', { className: 'rule' },
-        el('code', { title: ns }, ns),
-        el('span', { className: 'muted' }, '→ ' + name),
-        el('button', { className: 'x', title: 'Remove', onclick: () => act({ type: 'deleteRule', ns }) }, '✕'))
+        el('a', {
+          className: 'open', href: 'https://gitlab.com/' + encodeURIComponent(ns),
+          target: '_blank', title: 'Open gitlab.com/' + ns + ' as ' + name,
+        },
+          el('code', {}, ns),
+          el('span', { className: 'muted' }, '→ ' + name),
+          el('span', { className: 'go', ariaHidden: 'true' }, '↗')),
+        el('button', { className: 'x', title: 'Remove', onclick: () => removeRule(ns, name) }, '✕'))
     );
   }
 
@@ -73,6 +88,24 @@ async function render() {
 async function act(msg) {
   await send(msg);
   render();
+}
+
+// A removed rule can be brought back for a few seconds.
+let removed = null;
+let removedTimer = 0;
+
+async function removeRule(ns, name) {
+  clearTimeout(removedTimer);
+  removed = { ns, name };
+  removedTimer = setTimeout(() => { removed = null; render(); }, 6000);
+  await act({ type: 'deleteRule', ns });
+}
+
+async function undoRemove() {
+  clearTimeout(removedTimer);
+  const r = removed;
+  removed = null;
+  if (r) await act({ type: 'setRule', ns: r.ns, name: r.name });
 }
 
 async function save() {

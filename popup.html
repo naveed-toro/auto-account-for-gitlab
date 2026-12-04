@@ -10,8 +10,12 @@
   .row.active { border-color: #6b4fbb; background: #f4f0ff; }
   .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag { font-size: 11px; color: #6b4fbb; font-weight: 600; }
-  .rule { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
-  .rule code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rule { display: flex; align-items: center; gap: 2px; }
+  .rule .open { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 6px; margin-left: -6px; border-radius: 5px; color: inherit; text-decoration: none; }
+  .rule .open:hover, .rule .open:focus-visible { background: #f4f0ff; outline: none; }
+  .rule .open code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rule .go { color: #6b4fbb; visibility: hidden; }
+  .rule .open:hover .go, .rule .open:focus-visible .go { visibility: visible; }
   button { font: inherit; padding: 4px 10px; border: 1px solid #bfbfc3; border-radius: 5px; background: #fff; cursor: pointer; }
   button:hover { background: #f0f0f2; }
   button.primary { background: #6b4fbb; border-color: #6b4fbb; color: #fff; width: 100%; padding: 7px; margin-top: 4px; }
