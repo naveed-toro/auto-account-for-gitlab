@@ -86,7 +86,7 @@ To save each gitlab.com account's sign-in cookies and swap them when the user sw
 **Why `storage`**
 
 ```
-To keep the user's saved accounts, the group-to-account rules, and the recent projects and merge requests on the user's own device.
+To keep the user's saved accounts, which group opens with which account, and the recent projects and merge requests on the user's own device.
 ```
 
 **Why `webRequest`**

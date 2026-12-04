@@ -561,7 +561,7 @@ async function openAs(url, account) {
 const commands = {
   // quick: answer from what is saved, so the popup fills at once. The full answer
   // asks GitLab who is signed in, which takes a network round trip.
-  async state({ url, tabId, quick }) {
+  async state({ tabId, quick }) {
     const before = await getState();
     // The full answer first remembers a signed-in account the extension has not seen yet.
     const me = quick ? null : (await locked(rememberSignedIn)) || null;
@@ -572,13 +572,11 @@ const commands = {
     const saved = {
       awaitingNew: st.awaitingNew,
       accounts: Object.entries(st.accounts).map(([name, a]) => ({ name, savedAt: a.savedAt })),
-      rules: st.rules,
       recent: st.recent.filter((r) => st.accounts[r.account]),
       mrs: shownMrs(st),
       stuck: tabId >= 0 && tabId in (((await chrome.storage.session.get('stuckTabs')).stuckTabs) || {}),
       checkedAt: ((await chrome.storage.session.get('mrsAsked')).mrsAsked || {})[st.active] || 0,
       folded: st.folded, // projects whose merge requests are folded away in the menu
-      here: url ? namespaceOf(url) : null, // group of the tab the popup was opened on
       paused: await pausedUntil(), // when GitLab asked to slow down: time it ends
     };
     if (quick) return { ...saved, quick: true, active: st.active };
@@ -700,22 +698,6 @@ const commands = {
     if (st.active === name) await setActive(null);
     await showBadge();
     await scheduleChecks();
-    return { ok: true };
-  },
-  async setRule({ ns, name }) {
-    // Takes "acme", "gitlab.com/acme" or a whole link; the rule is for its first part.
-    const path = (ns || '').trim().replace(/^https?:\/\//i, '').replace(/^(www\.)?gitlab\.com(\/|$)/i, '');
-    const key = namespaceOf(ORIGIN + '/' + path.replace(/^\/+/, ''));
-    if (!key) return { ok: false };
-    const st = await getState();
-    st.rules[key] = name;
-    await chrome.storage.local.set({ rules: st.rules });
-    return { ok: true };
-  },
-  async deleteRule({ ns }) {
-    const st = await getState();
-    delete st.rules[ns];
-    await chrome.storage.local.set({ rules: st.rules });
     return { ok: true };
   },
 };

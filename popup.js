@@ -13,13 +13,11 @@ let renderId = 0;
 async function render() {
   const id = ++renderId;
   try {
-    // The URL is readable only on gitlab.com tabs (host permission); elsewhere it is undefined.
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const url = tab && tab.url;
     const tabId = tab ? tab.id : -1;
-    const quick = answer(await send({ type: 'state', url, tabId, quick: true }));
+    const quick = answer(await send({ type: 'state', tabId, quick: true }));
     if (id === renderId) draw(quick);
-    const full = answer(await send({ type: 'state', url, tabId }));
+    const full = answer(await send({ type: 'state', tabId }));
     if (id === renderId) draw(full);
     // Where the merge requests stand, asked of GitLab only now, so the menu never waits for it.
     const fresh = answer(await send({ type: 'mergeRequests' }));
@@ -151,58 +149,6 @@ function draw(s) {
         el('button', { className: 'x', title: 'Remove from this list', onclick: () => act({ type: 'forget', path: g.path }) }, '✕')),
       ...(open ? g.mrs.map(mrRow) : []));
   }));
-
-  // Rules: sorted, so a removed rule's Undo bar sits where the rule was.
-  const rules = $('rules');
-  rules.replaceChildren();
-  const entries = Object.entries(s.rules);
-  if (removed && !(removed.ns in s.rules)) entries.push([removed.ns, removed.name, true]);
-  entries.sort((a, b) => a[0].localeCompare(b[0]));
-  // With one account every link opens with it: rules start to matter at two.
-  const twoAccounts = s.accounts.length >= 2;
-  $('rulesBox').hidden = !twoAccounts && !entries.length;
-  $('addRow').hidden = !twoAccounts;
-  if (!entries.length) {
-    rules.append(el('div', { className: 'muted' }, 'Nothing yet — learned automatically the first time a link opens.'));
-  }
-  for (const [ns, name, isRemoved] of entries) {
-    if (isRemoved) {
-      rules.append(
-        el('div', { className: 'undo' },
-          el('span', {}, 'Removed ', address(ns)),
-          el('button', { onclick: undoRemove }, 'Undo'))
-      );
-      continue;
-    }
-    const here = ns === s.here;
-    rules.append(
-      el('div', { className: 'rule' + (here ? ' here' : '') },
-        el('a', {
-          className: 'open', href: 'https://gitlab.com/' + encodeURIComponent(ns),
-          target: '_blank', title: 'Open gitlab.com/' + ns + ' as ' + name,
-        },
-          address(ns),
-          el('span', { className: 'go', ariaHidden: 'true' }, '↗')),
-        here ? el('span', { className: 'tag', title: 'The tab you are on is in this group' }, 'this page') : '',
-        el('span', { className: 'muted' }, '→'),
-        accountPicker(ns, name, s.accounts),
-        el('button', { className: 'x', title: 'Remove', onclick: () => removeRule(ns, name) }, '✕'))
-    );
-  }
-
-  const addSel = $('acc');
-  const picked = addSel.value; // keep the user's choice when GitLab's answer redraws
-  addSel.replaceChildren(...s.accounts.map((a) => el('option', { value: a.name }, a.name)));
-  if (s.accounts.some((a) => a.name === picked)) addSel.value = picked;
-
-  // Opened on a group with no rule yet: fill the add row with it and the account in use.
-  if (!prefilled) {
-    prefilled = true;
-    if (s.here && !(s.here in s.rules) && !$('ns').value) {
-      $('ns').value = 'gitlab.com/' + s.here;
-      if (s.active) addSel.value = s.active;
-    }
-  }
 }
 
 // A merge request under its project: its title, where it stands, and the branch it goes to.
@@ -239,11 +185,6 @@ function ago(t) {
   return min < 1 ? 'just now' : min < 60 ? min + ' min ago' : Math.floor(min / 60) + ' h ago';
 }
 
-// A rule reads as the addresses it covers: gitlab.com/acme/…
-function address(ns) {
-  return el('code', {}, el('span', { className: 'muted' }, 'gitlab.com/'), ns, el('span', { className: 'muted' }, '/…'));
-}
-
 async function openProject(path) {
   await send({ type: 'open', path });
   window.close();
@@ -257,37 +198,6 @@ async function openMr(m) {
 async function act(msg) {
   await send(msg);
   render();
-}
-
-let prefilled = false;
-
-// The rule's account, changeable in place.
-function accountPicker(ns, name, accounts) {
-  const names = accounts.map((a) => a.name);
-  if (!names.includes(name)) names.push(name);
-  const sel = el('select', {
-    className: 'who', title: 'Account for ' + ns,
-    onchange: () => act({ type: 'setRule', ns, name: sel.value }),
-  }, ...names.map((n) => el('option', { value: n, selected: n === name }, n)));
-  return sel;
-}
-
-// A removed rule can be brought back for a few seconds.
-let removed = null;
-let removedTimer = 0;
-
-async function removeRule(ns, name) {
-  clearTimeout(removedTimer);
-  removed = { ns, name };
-  removedTimer = setTimeout(() => { removed = null; render(); }, 6000);
-  await act({ type: 'deleteRule', ns });
-}
-
-async function undoRemove() {
-  clearTimeout(removedTimer);
-  const r = removed;
-  removed = null;
-  if (r) await act({ type: 'setRule', ns: r.ns, name: r.name });
 }
 
 function openSignIn() {
@@ -306,14 +216,6 @@ $('addAnother').onclick = async () => {
   const r = await send({ type: 'addAnother' });
   if (r && r.ok) window.close();
   else render();
-};
-
-$('addRule').onclick = () => {
-  const ns = $('ns').value;
-  const name = $('acc').value;
-  if (!ns.trim() || !name) return;
-  $('ns').value = '';
-  act({ type: 'setRule', ns, name });
 };
 
 render();

@@ -31,7 +31,7 @@ Now I just click the link. If it belongs to the other account, the extension swi
 2. For your next account, open the extension, click **+ Add another account** and sign in in the tab that opens. It is remembered too. Use this instead of GitLab's **Sign out**, which would end the first account's saved session.
 3. That's it. Open GitLab links as usual.
 
-To switch by hand, click **Use** next to an account. To set a rule yourself, type or paste a GitLab address under *Which address opens with which account* and pick the account. The rule covers everything under the first part of the address, like `gitlab.com/my-company/…`.
+To switch by hand, click **Use** next to an account. There is nothing to set up: which account opens which group is learned, and relearned, on its own.
 
 ## How it works
 
@@ -51,7 +51,7 @@ Full details: [privacy policy](PRIVACY.md).
 ## Limits
 
 - gitlab.com only, not self-hosted GitLab.
-- A rule covers everything under the first part of an address (`gitlab.com/my-company/…`), not a single project.
+- What it learns covers everything under the first part of an address (`gitlab.com/my-company/…`), not a single project.
 - If you press **Sign out** in GitLab, that saved session ends. Sign in to the account again and it is picked up on its own.
 
 ## Not affiliated with GitLab
