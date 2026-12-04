@@ -19,7 +19,7 @@ const RESERVED = new Set([
 const pending = new Map();
 
 const getState = () =>
-  chrome.storage.local.get({ accounts: {}, rules: {}, active: null, awaitingNew: false });
+  chrome.storage.local.get({ accounts: {}, rules: {}, active: null, awaitingNew: false, removed: [] });
 
 // Serialise cookie swaps: two tabs must never interleave them.
 let chain = Promise.resolve();
@@ -134,6 +134,27 @@ async function snapshot(name, username) {
     savedAt: Date.now(),
   };
   await chrome.storage.local.set({ accounts: st.accounts });
+}
+
+// The account signed in now, saved on its own if it is new: its name; null when signed out or
+// when it is one the user removed; undefined when GitLab cannot be asked. Call inside locked().
+async function rememberSignedIn() {
+  const cur = await identify();
+  const st = await getState();
+  if (cur) {
+    // Signed in to a saved account again (GitLab gave it a new session): keep the new session.
+    const c = await chrome.cookies.get({ url: ORIGIN, name: SESSION_COOKIE });
+    const kept = st.accounts[cur].cookies.some((k) => k.name === SESSION_COOKIE && k.value === (c && c.value));
+    if (c && !kept) await snapshot(cur);
+    return cur;
+  }
+  const user = await whoami();
+  if (!user) return user;
+  if (st.removed.includes(user) && !st.awaitingNew) return null; // removed stays removed
+  await snapshot(user, user);
+  await chrome.storage.local.set({ awaitingNew: false, removed: st.removed.filter((u) => u !== user) });
+  await setActive(user);
+  return user;
 }
 
 async function clearCookies() {
@@ -266,17 +287,8 @@ async function handle404(d) {
 }
 
 async function handleSuccess(d) {
-  const st = await getState();
-
-  // "Add another account" flow: save the new sign-in automatically.
-  if (st.awaitingNew && !new URL(d.url).pathname.startsWith('/users/')) {
-    const user = await whoami();
-    if (user) {
-      await snapshot(user, user);
-      await chrome.storage.local.set({ awaitingNew: false });
-      await setActive(user);
-    }
-  }
+  // Whoever signs in to GitLab here is remembered, with no click in the menu.
+  if (!new URL(d.url).pathname.startsWith('/users/')) await locked(rememberSignedIn);
 
   const p = pending.get(d.tabId);
   if (!p) return;
@@ -316,7 +328,10 @@ const commands = {
   // quick: answer from what is saved, so the popup fills at once. The full answer
   // asks GitLab who is signed in, which takes a network round trip.
   async state({ url, quick }) {
-    const st = await getState();
+    const before = await getState();
+    // The full answer first remembers a signed-in account the extension has not seen yet.
+    const me = quick ? null : (await locked(rememberSignedIn)) || null;
+    const st = quick ? before : await getState();
     const saved = {
       awaitingNew: st.awaitingNew,
       accounts: Object.entries(st.accounts).map(([name, a]) => ({ name, savedAt: a.savedAt })),
@@ -325,37 +340,39 @@ const commands = {
       paused: await pausedUntil(), // when GitLab asked to slow down: time it ends
     };
     if (quick) return { ...saved, quick: true, active: st.active };
-    const me = await identify();
     // While paused GitLab cannot be asked, so an unknown session keeps the saved active account.
-    const active = me === null && saved.paused ? st.active : me;
+    const active = me === null && saved.paused ? before.active : me;
     if (active !== st.active) await setActive(active);
     const user = await whoami(); // null: signed out; undefined: unknown (paused or offline)
     // Refresh the saved session without making the popup wait. Check again inside the lock:
     // a link clicked meanwhile may have switched accounts, and that session is not `me`'s.
     if (me && user) locked(async () => { if ((await identify()) === me) await snapshot(me); });
     return { ...saved, paused: await pausedUntil(), // the check itself may just have paused us
-      active, signedOut: Boolean(active) && user === null, unsaved: active ? null : user || null };
+      active, signedOut: Boolean(active) && user === null,
+      removedUser: !active && user && st.removed.includes(user) ? user : null };
   },
-  async save({ name }) {
-    const user = await whoami();
-    if (user === undefined && (await pausedUntil())) return { paused: true };
-    const key = user || (name || '').trim();
-    if (!key) return { needName: true };
-    await locked(() => snapshot(key, user));
-    await chrome.storage.local.set({ awaitingNew: false });
-    await setActive(key);
-    return { ok: true };
+  // Brings back an account the user removed while it is signed in.
+  async remember() {
+    await chrome.storage.local.set({ awaitingNew: true });
+    const name = await locked(rememberSignedIn);
+    if (!name) await chrome.storage.local.set({ awaitingNew: false });
+    return { ok: Boolean(name) };
   },
   async addAnother() {
-    await locked(async () => {
-      const cur = await identify();
-      if (cur) await snapshot(cur);
-      await clearCookies(); // local only — the saved session stays valid
+    const r = await locked(async () => {
+      // A sign-in not saved yet is saved first, or clearing would sign it out for good.
+      const cur = await rememberSignedIn();
+      if (cur === undefined && (await chrome.cookies.get({ url: ORIGIN, name: SESSION_COOKIE }))) {
+        return { unknown: true }; // GitLab cannot be asked now: leave the session be
+      }
+      if (cur) await snapshot(cur); // keep the outgoing session fresh
+      await clearCookies(); // local only — the saved sessions stay valid
       await chrome.storage.local.set({ awaitingNew: true });
       await setActive(null);
+      return { ok: true };
     });
-    await chrome.tabs.create({ url: ORIGIN + '/users/sign_in' });
-    return { ok: true };
+    if (r.ok) await chrome.tabs.create({ url: ORIGIN + '/users/sign_in' });
+    return r;
   },
   async switch({ name }) {
     const ok = await switchTo(name);
@@ -365,9 +382,13 @@ const commands = {
   },
   async remove({ name }) {
     const st = await getState();
+    const user = (st.accounts[name] || {}).username || name;
     delete st.accounts[name];
     for (const [ns, acc] of Object.entries(st.rules)) if (acc === name) delete st.rules[ns];
-    await chrome.storage.local.set({ accounts: st.accounts, rules: st.rules });
+    // Removed means removed: it is not saved again just because it is still signed in.
+    const removed = st.removed.includes(user) ? st.removed : [...st.removed, user];
+    await chrome.storage.local.set({ accounts: st.accounts, rules: st.rules, removed });
+    if (st.active === name) await setActive(null);
     await showBadge();
     return { ok: true };
   },

@@ -22,7 +22,7 @@ async function render() {
 }
 
 function draw(s) {
-  // Notice area: only GitLab's answer, not the quick one, tells a signed-out or unsaved session.
+  // Notice area: only GitLab's answer, not the quick one, tells who is signed in.
   const note = $('note');
   if (!s.quick) {
     note.replaceChildren();
@@ -32,25 +32,28 @@ function draw(s) {
       note.append(el('div', { className: 'note' },
         el('b', {}, 'GitLab asked us to slow down.'),
         ` Automatic switching is paused until ${at} (about ${mins} min). Links still open with the account in use.`));
-    } else if (s.unsaved) {
+    } else if (s.removedUser) {
       note.append(
         el('div', { className: 'note' },
-          el('div', {}, 'Signed in as ', el('b', {}, s.unsaved), ' — not saved yet.'),
-          el('button', { className: 'primary', onclick: save }, 'Save this account'))
+          el('div', {}, 'Signed in as ', el('b', {}, s.removedUser), ', which you removed from this list.'),
+          el('button', { className: 'primary', onclick: () => act({ type: 'remember' }) }, 'Remember it again'))
       );
     } else if (s.awaitingNew) {
       note.append(el('div', { className: 'note' }, 'Sign in to the other account in the GitLab tab. It is saved automatically.'));
     } else if (s.signedOut) {
       note.append(el('div', { className: 'note' },
-        el('b', {}, s.active), ' is signed out of GitLab. Sign in to it again, then open this menu once.'));
+        el('b', {}, s.active), ' is signed out of GitLab. Sign in to it again; it is picked up on its own.'));
     } else if (!s.accounts.length) {
       note.append(
         el('div', { className: 'note' },
-          el('div', {}, 'Sign in to GitLab, then save the account here.'),
-          el('button', { className: 'primary', onclick: save }, 'Save this account'))
+          el('div', {}, 'Sign in to GitLab in this browser. Each account you sign in with is remembered on its own.'),
+          el('button', { className: 'primary', onclick: openSignIn }, 'Open GitLab'))
       );
     }
   }
+
+  // A second account is added once there is a first.
+  $('addAnother').hidden = $('addHint').hidden = !s.accounts.length;
 
   // Accounts
   const list = $('accounts');
@@ -76,8 +79,13 @@ function draw(s) {
   const entries = Object.entries(s.rules);
   if (removed && !(removed.ns in s.rules)) entries.push([removed.ns, removed.name, true]);
   entries.sort((a, b) => a[0].localeCompare(b[0]));
+  // With one account every link opens with it: rules start to matter at two.
+  const twoAccounts = s.accounts.length >= 2;
+  $('addRow').hidden = !twoAccounts;
   if (!entries.length) {
-    rules.append(el('div', { className: 'muted' }, 'Nothing yet — learned automatically the first time a link opens.'));
+    rules.append(el('div', { className: 'muted' }, twoAccounts
+      ? 'Nothing yet — learned automatically the first time a link opens.'
+      : 'With two accounts saved, each group learns its account the first time one of its links opens.'));
   }
   for (const [ns, name, isRemoved] of entries) {
     if (isRemoved) {
@@ -155,20 +163,15 @@ async function undoRemove() {
   if (r) await act({ type: 'setRule', ns: r.ns, name: r.name });
 }
 
-async function save() {
-  let r = await send({ type: 'save' });
-  if (r && r.paused) return render(); // the notice explains the pause
-  if (r && r.needName) {
-    const name = prompt('Name for this account:');
-    if (!name) return;
-    r = await send({ type: 'save', name });
-  }
-  render();
+function openSignIn() {
+  chrome.tabs.create({ url: 'https://gitlab.com/users/sign_in' });
+  window.close();
 }
 
 $('addAnother').onclick = async () => {
-  await send({ type: 'addAnother' });
-  window.close();
+  const r = await send({ type: 'addAnother' });
+  if (r && r.ok) window.close();
+  else render();
 };
 
 $('addRule').onclick = () => {

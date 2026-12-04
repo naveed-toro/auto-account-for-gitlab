@@ -10,7 +10,7 @@ Now I just click the link. If it belongs to the other account, the extension swi
 
 ## What it does
 
-- **Remembers your accounts.** Each one stays signed in, ready to use.
+- **Remembers your accounts on its own.** Sign in once; the account stays signed in, ready to use.
 - **Learns which group belongs to which account.** The first time a link gives a 404, it tries your other accounts. The one that opens the page is remembered for that group.
 - **Switches straight away next time.** No 404 on the way.
 - **Knows a real 404.** If none of your accounts can open the page, it puts you back on the account you started with.
@@ -24,8 +24,8 @@ Now I just click the link. If it belongs to the other account, the extension swi
 
 ## Use
 
-1. Sign in to GitLab with your first account. Open the extension and click **Save this account**.
-2. Click **+ Add another account** and sign in with the next account in the tab that opens. It is saved automatically.
+1. Sign in to GitLab as usual. The extension remembers the account on its own.
+2. For your next account, open the extension, click **+ Add another account** and sign in in the tab that opens. It is remembered too. Use this instead of GitLab's **Sign out**, which would end the first account's saved session.
 3. That's it. Open GitLab links as usual.
 
 To switch by hand, click **Use** next to an account. To set a rule yourself, type the group (the first part of the address after `gitlab.com/`) under *Which group opens with which account* and pick the account.
@@ -49,7 +49,7 @@ Full details: [privacy policy](PRIVACY.md).
 
 - gitlab.com only, not self-hosted GitLab.
 - A rule covers a whole group or user (the first part of the address), not a single project.
-- If you press **Sign out** in GitLab, that saved session ends. Sign in to the account again and open the extension once — it picks it up.
+- If you press **Sign out** in GitLab, that saved session ends. Sign in to the account again and it is picked up on its own.
 
 ## Not affiliated with GitLab
 

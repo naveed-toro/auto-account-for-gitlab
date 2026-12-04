@@ -36,7 +36,7 @@ Work with more than one GitLab account? Then you know this: you click a link and
 Auto Account for GitLab ends that. Click the link, and the page opens with the account that can see it.
 
 HOW IT WORKS
-• Save each of your gitlab.com accounts once. Every one stays signed in, ready to use.
+• Sign in to each of your gitlab.com accounts once. Each is remembered on its own and stays ready to use.
 • The first time a link gives a 404, the extension tries your other accounts. The one that opens the page is remembered for that group.
 • Next time, it switches straight away. No 404 on the way.
 • If none of your accounts can open a page, you go back to the account you started with.

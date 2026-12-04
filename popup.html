@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <style>
+  [hidden] { display: none !important; }
   body { width: 360px; margin: 0; padding: 14px; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #1f1e24; }
   h1 { font-size: 14px; margin: 0 0 10px; }
   h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #737278; margin: 16px 0 6px; }
@@ -34,6 +35,7 @@
   .muted { color: #737278; }
   input, select { font: inherit; padding: 4px 6px; border: 1px solid #bfbfc3; border-radius: 5px; min-width: 0; }
   .add { display: flex; gap: 6px; margin-top: 6px; }
+  .hint { font-size: 12px; margin: 4px 2px 0; }
   .add input { flex: 1; }
 </style>
 </head>
@@ -42,10 +44,11 @@
   <div id="note"></div>
   <div id="accounts"></div>
   <button class="primary" id="addAnother">+ Add another account</button>
+  <div class="hint muted" id="addHint">Keeps this account signed in. GitLab's own Sign out ends it.</div>
 
   <h2>Which group opens with which account</h2>
   <div id="rules"></div>
-  <div class="add">
+  <div class="add" id="addRow">
     <input id="ns" placeholder="group, e.g. my-company">
     <select id="acc"></select>
     <button id="addRule">Add</button>
