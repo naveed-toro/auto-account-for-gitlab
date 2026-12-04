@@ -393,7 +393,9 @@ const commands = {
     return { ok: true };
   },
   async setRule({ ns, name }) {
-    const key = (ns || '').trim().replace(/^\/+|\/+$/g, '').split('/')[0].toLowerCase();
+    // Takes "acme", "gitlab.com/acme" or a whole link; the rule is for its first part.
+    const path = (ns || '').trim().replace(/^https?:\/\//i, '').replace(/^(www\.)?gitlab\.com(\/|$)/i, '');
+    const key = namespaceOf(ORIGIN + '/' + path.replace(/^\/+/, ''));
     if (!key) return { ok: false };
     const st = await getState();
     st.rules[key] = name;

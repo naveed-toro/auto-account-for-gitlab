@@ -91,7 +91,7 @@ function draw(s) {
     if (isRemoved) {
       rules.append(
         el('div', { className: 'undo' },
-          el('span', {}, 'Removed ', el('code', {}, ns)),
+          el('span', {}, 'Removed ', address(ns)),
           el('button', { onclick: undoRemove }, 'Undo'))
       );
       continue;
@@ -103,7 +103,7 @@ function draw(s) {
           className: 'open', href: 'https://gitlab.com/' + encodeURIComponent(ns),
           target: '_blank', title: 'Open gitlab.com/' + ns + ' as ' + name,
         },
-          el('code', {}, ns),
+          address(ns),
           el('span', { className: 'go', ariaHidden: 'true' }, '↗')),
         here ? el('span', { className: 'tag', title: 'The tab you are on is in this group' }, 'this page') : '',
         el('span', { className: 'muted' }, '→'),
@@ -121,10 +121,15 @@ function draw(s) {
   if (!prefilled) {
     prefilled = true;
     if (s.here && !(s.here in s.rules) && !$('ns').value) {
-      $('ns').value = s.here;
+      $('ns').value = 'gitlab.com/' + s.here;
       if (s.active) addSel.value = s.active;
     }
   }
+}
+
+// A rule reads as the addresses it covers: gitlab.com/acme/…
+function address(ns) {
+  return el('code', {}, el('span', { className: 'muted' }, 'gitlab.com/'), ns, el('span', { className: 'muted' }, '/…'));
 }
 
 async function act(msg) {
