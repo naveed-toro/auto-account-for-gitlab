@@ -43,15 +43,59 @@ function namespaceOf(urlStr) {
   return RESERVED.has(first) ? null : first;
 }
 
-// Username of the signed-in session, or null when signed out / unknown.
-async function whoamiApi() {
+// --- Safeguards: the extension must never push GitLab into rate-limiting the user ---
+
+// A 429 from GitLab means "slow down": pause everything automatic until it says.
+const PAUSE_DEFAULT_MS = 5 * 60000;
+const PAUSE_MAX_MS = 60 * 60000;
+
+async function pausedUntil() {
+  const { pausedUntil: until = 0 } = await chrome.storage.local.get('pausedUntil');
+  return until > Date.now() ? until : 0;
+}
+
+async function pause(retryAfter) {
+  let ms = Number(retryAfter) * 1000; // Retry-After is seconds or an HTTP date
+  if (!ms && retryAfter) ms = Date.parse(retryAfter) - Date.now();
+  if (!(ms > 0)) ms = PAUSE_DEFAULT_MS;
+  const until = Date.now() + Math.min(ms, PAUSE_MAX_MS);
+  if (until > (await pausedUntil())) await chrome.storage.local.set({ pausedUntil: until });
+}
+
+// The extension reloads one tab at most 3 times a minute, so a loop can never form.
+const RELOAD_LIMIT = 3;
+const RELOAD_WINDOW_MS = 60000;
+const reloads = new Map(); // tabId -> recent reload times
+
+function mayReload(tabId) {
+  const now = Date.now();
+  const recent = (reloads.get(tabId) || []).filter((t) => now - t < RELOAD_WINDOW_MS);
+  const ok = recent.length < RELOAD_LIMIT;
+  if (ok) recent.push(now);
+  reloads.set(tabId, recent);
+  return ok;
+}
+
+// Username of the signed-in session: null when signed out, undefined when unknown
+// (paused, rate-limited or offline). Asks GitLab at most once a minute per session.
+const WHO_TTL_MS = 60000;
+
+async function whoami() {
+  if (await pausedUntil()) return undefined;
+  const c = await chrome.cookies.get({ url: ORIGIN, name: SESSION_COOKIE });
+  const session = c ? c.value : '';
+  const { who } = await chrome.storage.session.get('who');
+  if (who && who.session === session && Date.now() - who.at < WHO_TTL_MS) return who.user;
+  let user;
   try {
     const r = await fetch(ORIGIN + '/api/v4/user', { credentials: 'include', cache: 'no-store' });
-    if (!r.ok) return null;
-    return (await r.json()).username || null;
+    if (r.status === 429) { await pause(r.headers.get('Retry-After')); return undefined; }
+    user = r.ok ? (await r.json()).username || null : null;
   } catch {
-    return null;
+    return undefined;
   }
+  await chrome.storage.session.set({ who: { session, user, at: Date.now() } });
+  return user;
 }
 
 async function accountCookies() {
@@ -72,7 +116,7 @@ async function identify() {
     if (acc.cookies.some((k) => k.name === SESSION_COOKIE && k.value === cur.value)) return name;
   }
   // Session cookie changed (fresh sign-in): fall back to asking GitLab.
-  const user = await whoamiApi();
+  const user = await whoami();
   if (user) {
     for (const [name, acc] of Object.entries(st.accounts)) {
       if (name === user || acc.username === user) return name;
@@ -177,6 +221,7 @@ async function switchForRule(d) {
   const st = await getState();
   const target = st.rules[ns];
   if (!target || !st.accounts[target] || st.active === target) return;
+  if ((await pausedUntil()) || !mayReload(d.tabId)) return;
   if (await switchTo(target)) chrome.tabs.update(d.tabId, { url: d.url });
 }
 
@@ -194,6 +239,7 @@ async function handle404(d) {
   const st = await getState();
   const names = Object.keys(st.accounts);
   if (names.length < 2) return;
+  if (await pausedUntil()) { pending.delete(d.tabId); return; }
 
   const me = await identify();
   if (me && me !== st.active) await setActive(me);
@@ -213,6 +259,7 @@ async function handle404(d) {
     if (p.origin && p.origin !== me) await switchTo(p.origin);
     return;
   }
+  if (!mayReload(d.tabId)) { pending.delete(d.tabId); return; }
   p.tried.add(next);
   p.switched = true;
   if (await switchTo(next)) chrome.tabs.update(d.tabId, { url: d.url });
@@ -223,7 +270,7 @@ async function handleSuccess(d) {
 
   // "Add another account" flow: save the new sign-in automatically.
   if (st.awaitingNew && !new URL(d.url).pathname.startsWith('/users/')) {
-    const user = await whoamiApi();
+    const user = await whoami();
     if (user) {
       await snapshot(user, user);
       await chrome.storage.local.set({ awaitingNew: false });
@@ -251,7 +298,18 @@ chrome.webRequest.onCompleted.addListener(
   { urls: [ORIGIN + '/*'], types: ['main_frame'] }
 );
 
-chrome.tabs.onRemoved.addListener((id) => pending.delete(id));
+// Any 429 from gitlab.com, from a page or a request inside it, pauses the extension.
+chrome.webRequest.onCompleted.addListener(
+  (d) => {
+    if (d.statusCode !== 429) return;
+    const h = (d.responseHeaders || []).find((x) => x.name.toLowerCase() === 'retry-after');
+    pause(h && h.value);
+  },
+  { urls: [ORIGIN + '/*'] },
+  ['responseHeaders']
+);
+
+chrome.tabs.onRemoved.addListener((id) => { pending.delete(id); reloads.delete(id); });
 
 // --- Popup commands ---------------------------------------------------------
 const commands = {
@@ -264,18 +322,23 @@ const commands = {
       accounts: Object.entries(st.accounts).map(([name, a]) => ({ name, savedAt: a.savedAt })),
       rules: st.rules,
       here: url ? namespaceOf(url) : null, // group of the tab the popup was opened on
+      paused: await pausedUntil(), // when GitLab asked to slow down: time it ends
     };
     if (quick) return { ...saved, quick: true, active: st.active };
     const me = await identify();
-    if (me !== st.active) await setActive(me);
-    const user = await whoamiApi(); // null when GitLab has signed this session out
+    // While paused GitLab cannot be asked, so an unknown session keeps the saved active account.
+    const active = me === null && saved.paused ? st.active : me;
+    if (active !== st.active) await setActive(active);
+    const user = await whoami(); // null: signed out; undefined: unknown (paused or offline)
     // Refresh the saved session without making the popup wait. Check again inside the lock:
     // a link clicked meanwhile may have switched accounts, and that session is not `me`'s.
     if (me && user) locked(async () => { if ((await identify()) === me) await snapshot(me); });
-    return { ...saved, active: me, signedOut: Boolean(me) && !user, unsaved: me ? null : user };
+    return { ...saved, paused: await pausedUntil(), // the check itself may just have paused us
+      active, signedOut: Boolean(active) && user === null, unsaved: active ? null : user || null };
   },
   async save({ name }) {
-    const user = await whoamiApi();
+    const user = await whoami();
+    if (user === undefined && (await pausedUntil())) return { paused: true };
     const key = user || (name || '').trim();
     if (!key) return { needName: true };
     await locked(() => snapshot(key, user));

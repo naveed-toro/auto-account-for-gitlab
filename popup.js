@@ -26,7 +26,13 @@ function draw(s) {
   const note = $('note');
   if (!s.quick) {
     note.replaceChildren();
-    if (s.unsaved) {
+    if (s.paused) {
+      const at = new Date(s.paused).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const mins = Math.max(1, Math.ceil((s.paused - Date.now()) / 60000));
+      note.append(el('div', { className: 'note' },
+        el('b', {}, 'GitLab asked us to slow down.'),
+        ` Automatic switching is paused until ${at} (about ${mins} min). Links still open with the account in use.`));
+    } else if (s.unsaved) {
       note.append(
         el('div', { className: 'note' },
           el('div', {}, 'Signed in as ', el('b', {}, s.unsaved), ' — not saved yet.'),
@@ -151,6 +157,7 @@ async function undoRemove() {
 
 async function save() {
   let r = await send({ type: 'save' });
+  if (r && r.paused) return render(); // the notice explains the pause
   if (r && r.needName) {
     const name = prompt('Name for this account:');
     if (!name) return;
