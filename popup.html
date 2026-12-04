@@ -37,6 +37,11 @@
   .add { display: flex; gap: 6px; margin-top: 6px; }
   .hint { font-size: 12px; margin: 4px 2px 0; }
   .next { margin: 10px 2px 2px; }
+  .projrow { display: flex; align-items: center; gap: 2px; }
+  .proj { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 5px 6px; margin-left: -6px; border-radius: 5px; color: inherit; text-decoration: none; }
+  .proj:hover, .proj:focus-visible { background: #f4f0ff; outline: none; }
+  .proj .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proj .acc { font-size: 12px; white-space: nowrap; }
   .add input { flex: 1; }
 </style>
 </head>
@@ -44,6 +49,11 @@
   <h1>Auto Account for GitLab</h1>
   <div id="note"></div>
   <div id="accounts"></div>
+  <section id="recentBox">
+    <h2>Recent projects</h2>
+    <div id="recent"></div>
+    <div class="muted" id="recentEmpty">Projects you open on GitLab show up here, one click away.</div>
+  </section>
   <div class="next" id="next">Add your other GitLab account. Then every link opens with the account that can see it.</div>
   <button class="primary" id="addAnother">+ Add another account</button>
   <div class="hint muted" id="addHint">Keeps this account signed in. GitLab's own Sign out ends it.</div>

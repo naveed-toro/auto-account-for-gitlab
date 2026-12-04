@@ -13,6 +13,7 @@ Now I just click the link. If it belongs to the other account, the extension swi
 - **Remembers your accounts on its own.** Sign in once; the account stays signed in, ready to use.
 - **Learns which group belongs to which account.** The first time a link gives a 404, it tries your other accounts. The one that opens the page is remembered for that group.
 - **Switches straight away next time.** No 404 on the way.
+- **Your recent projects, from every account.** The menu lists the projects you opened last, each with the account that opened it. One click opens it with that account; ✕ takes one off the list.
 - **Knows a real 404.** If none of your accounts can open the page, it puts you back on the account you started with.
 - **Shows who you are.** The toolbar badge shows the first two letters of the account in use.
 

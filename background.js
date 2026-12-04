@@ -19,7 +19,7 @@ const RESERVED = new Set([
 const pending = new Map();
 
 const getState = () =>
-  chrome.storage.local.get({ accounts: {}, rules: {}, active: null, awaitingNew: false, removed: [] });
+  chrome.storage.local.get({ accounts: {}, rules: {}, active: null, awaitingNew: false, removed: [], recent: [] });
 
 // Serialise cookie swaps: two tabs must never interleave them.
 let chain = Promise.resolve();
@@ -41,6 +41,27 @@ function namespaceOf(urlStr) {
     return g && g !== '-' && g !== 'new' ? g : null;
   }
   return RESERVED.has(first) ? null : first;
+}
+
+// The project a page belongs to: "acme/web-app" for gitlab.com/acme/web-app/-/merge_requests/1.
+function projectOf(urlStr) {
+  if (!namespaceOf(urlStr)) return null;
+  const parts = new URL(urlStr).pathname.split('/').filter(Boolean);
+  if (parts[0].toLowerCase() === 'groups') return null;
+  const dash = parts.indexOf('-');
+  const project = dash >= 0 ? parts.slice(0, dash) : parts;
+  return project.length >= 2 ? project.join('/') : null;
+}
+
+// The projects opened here, newest first, each with the account that opened it. Kept only here.
+const RECENT_MAX = 10;
+
+async function addRecent(url, account) {
+  const path = projectOf(url);
+  if (!path) return;
+  const { recent } = await getState();
+  const rest = recent.filter((r) => r.path.toLowerCase() !== path.toLowerCase());
+  await chrome.storage.local.set({ recent: [{ path, account, at: Date.now() }, ...rest].slice(0, RECENT_MAX) });
 }
 
 // --- Safeguards: the extension must never push GitLab into rate-limiting the user ---
@@ -288,7 +309,12 @@ async function handle404(d) {
 
 async function handleSuccess(d) {
   // Whoever signs in to GitLab here is remembered, with no click in the menu.
-  if (!new URL(d.url).pathname.startsWith('/users/')) await locked(rememberSignedIn);
+  if (!new URL(d.url).pathname.startsWith('/users/')) {
+    await locked(async () => {
+      const me = await rememberSignedIn();
+      if (me) await addRecent(d.url, me);
+    });
+  }
 
   const p = pending.get(d.tabId);
   if (!p) return;
@@ -336,6 +362,7 @@ const commands = {
       awaitingNew: st.awaitingNew,
       accounts: Object.entries(st.accounts).map(([name, a]) => ({ name, savedAt: a.savedAt })),
       rules: st.rules,
+      recent: st.recent.filter((r) => st.accounts[r.account]),
       here: url ? namespaceOf(url) : null, // group of the tab the popup was opened on
       paused: await pausedUntil(), // when GitLab asked to slow down: time it ends
     };
@@ -374,6 +401,21 @@ const commands = {
     if (r.ok) await chrome.tabs.create({ url: ORIGIN + '/users/sign_in' });
     return r;
   },
+  // A recent project opens with the account it needs: its group's rule, else the one that opened it.
+  async open({ path }) {
+    const st = await getState();
+    const item = st.recent.find((r) => r.path === path);
+    if (!item) return { ok: false };
+    const target = st.rules[namespaceOf(ORIGIN + '/' + path)] || item.account;
+    if (st.accounts[target]) await switchTo(target); // checks who is signed in now; no-op if it is them
+    await chrome.tabs.create({ url: ORIGIN + '/' + path });
+    return { ok: true };
+  },
+  async forget({ path }) {
+    const { recent } = await getState();
+    await chrome.storage.local.set({ recent: recent.filter((r) => r.path !== path) });
+    return { ok: true };
+  },
   async switch({ name }) {
     const ok = await switchTo(name);
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -387,7 +429,8 @@ const commands = {
     for (const [ns, acc] of Object.entries(st.rules)) if (acc === name) delete st.rules[ns];
     // Removed means removed: it is not saved again just because it is still signed in.
     const removed = st.removed.includes(user) ? st.removed : [...st.removed, user];
-    await chrome.storage.local.set({ accounts: st.accounts, rules: st.rules, removed });
+    const recent = st.recent.filter((r) => r.account !== name);
+    await chrome.storage.local.set({ accounts: st.accounts, rules: st.rules, removed, recent });
     if (st.active === name) await setActive(null);
     await showBadge();
     return { ok: true };

@@ -9,6 +9,7 @@ The short version: everything the extension knows stays in your browser, on your
 The extension keeps this in your browser's local extension storage:
 
 - **Your saved accounts.** For each account you sign in with: its gitlab.com cookies (this is what keeps you signed in), its username, and when it was saved.
+- **Recent projects.** The address of the last 10 projects you opened on gitlab.com (like `my-company/web-app`) and which account opened each.
 - **Which address opens with which account.** The first part of a gitlab.com address (a group or user name, like `my-company`) and the account that can open it.
 - **Which account is in use right now.**
 

@@ -74,6 +74,24 @@ function draw(s) {
     );
   }
 
+  // Recent projects: a shortcut to one's own work. One click opens one with the account it needs.
+  const several = s.accounts.length > 1;
+  const recent = (s.recent || []).slice(0, 5);
+  $('recentBox').hidden = !s.accounts.length;
+  $('recentEmpty').hidden = Boolean(recent.length);
+  $('recent').replaceChildren(...recent.map((r) => {
+    const cut = r.path.lastIndexOf('/') + 1;
+    return el('div', { className: 'projrow' },
+      el('a', {
+        className: 'proj', href: 'https://gitlab.com/' + r.path,
+        title: 'Open gitlab.com/' + r.path + (several ? ' as ' + r.account : ''),
+        onclick: (e) => { e.preventDefault(); openProject(r.path); },
+      },
+        el('span', { className: 'path' }, el('span', { className: 'muted' }, r.path.slice(0, cut)), el('b', {}, r.path.slice(cut))),
+        several ? el('span', { className: 'acc muted' }, r.account) : ''),
+      el('button', { className: 'x', title: 'Remove from this list', onclick: () => act({ type: 'forget', path: r.path }) }, '✕'));
+  }));
+
   // Rules: sorted, so a removed rule's Undo bar sits where the rule was.
   const rules = $('rules');
   rules.replaceChildren();
@@ -130,6 +148,11 @@ function draw(s) {
 // A rule reads as the addresses it covers: gitlab.com/acme/…
 function address(ns) {
   return el('code', {}, el('span', { className: 'muted' }, 'gitlab.com/'), ns, el('span', { className: 'muted' }, '/…'));
+}
+
+async function openProject(path) {
+  await send({ type: 'open', path });
+  window.close();
 }
 
 async function act(msg) {

@@ -40,6 +40,7 @@ HOW IT WORKS
 • The first time a link gives a 404, the extension tries your other accounts. The one that opens the page is remembered for that group.
 • Next time, it switches straight away. No 404 on the way.
 • If none of your accounts can open a page, you go back to the account you started with.
+• The menu lists your recent projects from all your accounts. One click opens one with the right account.
 • The toolbar badge always shows which account is in use. One click in the menu switches by hand.
 
 YOUR DATA STAYS WITH YOU
@@ -102,7 +103,7 @@ No, I am not using remote code.
 **Data usage.** Tick these two, leave the rest empty:
 
 - **Authentication information**: the saved gitlab.com cookies.
-- **Web history**: the names of the gitlab.com groups the extension remembers.
+- **Web history**: the gitlab.com groups the extension remembers, and the projects in its recent list.
 
 Both stay on the user's device and are never sent anywhere. Tick all three certifications: the data is not sold, not used for anything unrelated to the single purpose, and not used for credit decisions.
 
