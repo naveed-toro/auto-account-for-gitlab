@@ -163,7 +163,7 @@ async function restore(name) {
 }
 
 // Two letters for the badge. When another saved account starts with the same
-// two, show what tells them apart: aa-demo-home → HO, naveed (vs nasir) → NV.
+// two, show what tells them apart: alex-home (vs alex-work) → HO, maria (vs mark) → MI.
 function badgeText(name, names) {
   const mine = name.slice(0, 2).toUpperCase();
   const letters = (s) => s.replace(/[^a-z0-9]/gi, '');
@@ -178,11 +178,11 @@ function badgeText(name, names) {
   }
   const rest = letters(name.slice(shared));
   if (!shared || !rest) return mine;
-  // The difference starts a new word (aa-demo-|home, team|2, John|Work): show that word.
+  // The difference starts a new word (alex-|home, team|2, John|Work): show that word.
   const prev = name[shared - 1], next = name[shared];
   const newWord = /[^a-z0-9]/i.test(prev + next) || /\d/.test(prev) !== /\d/.test(next) ||
     (/[a-z]/.test(prev) && /[A-Z]/.test(next));
-  // Otherwise it starts mid-word (na|veed): keep the first letter, add the one that differs.
+  // Otherwise it starts mid-word (mar|ia): keep the first letter, add the one that differs.
   return (newWord ? rest.slice(0, 2) : letters(name)[0] + rest[0]).toUpperCase();
 }
 
