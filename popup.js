@@ -81,7 +81,7 @@ function draw(s) {
     }
   }
 
-  // A second account is added once there is a first: one quiet line at the bottom, its why in the tooltip.
+  // Once there is a first account, an empty slot under the list adds the next; its why is in the tooltip.
   // (Not while the note above offers the same for this page.)
   $('addAnother').hidden = !s.accounts.length || s.stuck;
 

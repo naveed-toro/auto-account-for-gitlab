@@ -7,7 +7,8 @@
   body { width: 360px; margin: 0; padding: 14px; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #1f1e24; }
   h1 { font-size: 14px; margin: 0 0 10px; }
   h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #737278; margin: 16px 0 6px; }
-  .row { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid #dcdcde; border-radius: 6px; margin-bottom: 6px; }
+  /* Every row as tall as one with a Use button: nothing jumps on switching, and the add slot below matches. */
+  .row { display: flex; align-items: center; gap: 8px; min-height: calc(1.45em + 10px); padding: 7px 8px; border: 1px solid #dcdcde; border-radius: 6px; margin-bottom: 6px; }
   .row.active { border-color: #6b4fbb; background: #f4f0ff; }
   .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag { font-size: 11px; color: #6b4fbb; font-weight: 600; }
@@ -18,8 +19,9 @@
   button.x { border: none; padding: 2px 6px; color: #737278; }
   .note { background: #fdf1dd; border-radius: 6px; padding: 8px; margin-bottom: 8px; }
   .muted { color: #737278; }
-  button.add { display: block; width: 100%; text-align: left; margin-top: 10px; padding: 9px 2px 0; border: none; border-top: 1px solid #ececef; border-radius: 0; background: none; color: #6b4fbb; font: inherit; cursor: pointer; }
-  button.add:hover, button.add:focus-visible { text-decoration: underline; outline: none; }
+  /* An empty slot under the accounts, the size of one (padding = a row's + its button's): where the next account goes. */
+  button.add { display: flex; align-items: center; width: 100%; margin-bottom: 6px; padding: 12px 8px; border: 1px dashed #b9a7e8; border-radius: 6px; background: none; color: #6b4fbb; font-weight: 600; text-align: left; }
+  button.add:hover, button.add:focus-visible { border-color: #6b4fbb; background: #f4f0ff; outline: none; }
   .projrow { display: flex; align-items: center; gap: 2px; }
   .proj { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 5px 6px; margin-left: -6px; border-radius: 5px; color: inherit; text-decoration: none; }
   .proj:hover, .proj:focus-visible { background: #f4f0ff; outline: none; }
@@ -62,12 +64,12 @@
   <h1>Auto Account for GitLab</h1>
   <div id="note"></div>
   <div id="accounts"></div>
+  <button class="add" id="addAnother" title="Opens GitLab's sign-in for another account and keeps this one saved. Use it instead of GitLab's own Sign out, which would end this account's saved session.">+ Add another account</button>
   <section id="recentBox">
     <h2>Recent projects <span id="checked" class="checked"></span></h2>
     <div id="recent"></div>
     <div class="muted" id="recentEmpty">Projects and merge requests you open on GitLab show up here, one click away.</div>
   </section>
-  <button class="add" id="addAnother" title="Opens GitLab's sign-in for another account and keeps this one saved. Use it instead of GitLab's own Sign out, which would end this account's saved session.">+ Add another account</button>
   <script src="popup.js"></script>
 </body>
 </html>
