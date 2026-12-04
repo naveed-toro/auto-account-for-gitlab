@@ -7,31 +7,43 @@ function el(tag, props, ...kids) {
   return n;
 }
 
+// Saved data first, so the popup fills at once; then GitLab's answer updates it.
+let renderId = 0;
+
 async function render() {
+  const id = ++renderId;
   // The URL is readable only on gitlab.com tabs (host permission); elsewhere it is undefined.
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const s = await send({ type: 'state', url: tab && tab.url });
+  const url = tab && tab.url;
+  const quick = await send({ type: 'state', url, quick: true });
+  if (id === renderId) draw(quick);
+  const full = await send({ type: 'state', url });
+  if (id === renderId) draw(full);
+}
 
-  // Notice area
+function draw(s) {
+  // Notice area: only GitLab's answer, not the quick one, tells a signed-out or unsaved session.
   const note = $('note');
-  note.replaceChildren();
-  if (s.unsaved) {
-    note.append(
-      el('div', { className: 'note' },
-        el('div', {}, 'Signed in as ', el('b', {}, s.unsaved), ' — not saved yet.'),
-        el('button', { className: 'primary', onclick: save }, 'Save this account'))
-    );
-  } else if (s.awaitingNew) {
-    note.append(el('div', { className: 'note' }, 'Sign in to the other account in the GitLab tab. It is saved automatically.'));
-  } else if (s.signedOut) {
-    note.append(el('div', { className: 'note' },
-      el('b', {}, s.active), ' is signed out of GitLab. Sign in to it again, then open this menu once.'));
-  } else if (!s.accounts.length) {
-    note.append(
-      el('div', { className: 'note' },
-        el('div', {}, 'Sign in to GitLab, then save the account here.'),
-        el('button', { className: 'primary', onclick: save }, 'Save this account'))
-    );
+  if (!s.quick) {
+    note.replaceChildren();
+    if (s.unsaved) {
+      note.append(
+        el('div', { className: 'note' },
+          el('div', {}, 'Signed in as ', el('b', {}, s.unsaved), ' — not saved yet.'),
+          el('button', { className: 'primary', onclick: save }, 'Save this account'))
+      );
+    } else if (s.awaitingNew) {
+      note.append(el('div', { className: 'note' }, 'Sign in to the other account in the GitLab tab. It is saved automatically.'));
+    } else if (s.signedOut) {
+      note.append(el('div', { className: 'note' },
+        el('b', {}, s.active), ' is signed out of GitLab. Sign in to it again, then open this menu once.'));
+    } else if (!s.accounts.length) {
+      note.append(
+        el('div', { className: 'note' },
+          el('div', {}, 'Sign in to GitLab, then save the account here.'),
+          el('button', { className: 'primary', onclick: save }, 'Save this account'))
+      );
+    }
   }
 
   // Accounts
@@ -87,7 +99,9 @@ async function render() {
   }
 
   const addSel = $('acc');
+  const picked = addSel.value; // keep the user's choice when GitLab's answer redraws
   addSel.replaceChildren(...s.accounts.map((a) => el('option', { value: a.name }, a.name)));
+  if (s.accounts.some((a) => a.name === picked)) addSel.value = picked;
 
   // Opened on a group with no rule yet: fill the add row with it and the account in use.
   if (!prefilled) {

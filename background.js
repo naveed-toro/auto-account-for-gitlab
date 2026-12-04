@@ -255,21 +255,24 @@ chrome.tabs.onRemoved.addListener((id) => pending.delete(id));
 
 // --- Popup commands ---------------------------------------------------------
 const commands = {
-  async state({ url }) {
-    const me = await identify();
+  // quick: answer from what is saved, so the popup fills at once. The full answer
+  // asks GitLab who is signed in, which takes a network round trip.
+  async state({ url, quick }) {
     const st = await getState();
-    if (me !== st.active) await setActive(me);
-    const user = await whoamiApi(); // null when GitLab has signed this session out
-    if (me && user) await locked(() => snapshot(me)); // refresh while we are here
-    return {
-      active: me,
-      signedOut: Boolean(me) && !user,
-      unsaved: me ? null : user,
+    const saved = {
       awaitingNew: st.awaitingNew,
       accounts: Object.entries(st.accounts).map(([name, a]) => ({ name, savedAt: a.savedAt })),
       rules: st.rules,
       here: url ? namespaceOf(url) : null, // group of the tab the popup was opened on
     };
+    if (quick) return { ...saved, quick: true, active: st.active };
+    const me = await identify();
+    if (me !== st.active) await setActive(me);
+    const user = await whoamiApi(); // null when GitLab has signed this session out
+    // Refresh the saved session without making the popup wait. Check again inside the lock:
+    // a link clicked meanwhile may have switched accounts, and that session is not `me`'s.
+    if (me && user) locked(async () => { if ((await identify()) === me) await snapshot(me); });
+    return { ...saved, active: me, signedOut: Boolean(me) && !user, unsaved: me ? null : user };
   },
   async save({ name }) {
     const user = await whoamiApi();
