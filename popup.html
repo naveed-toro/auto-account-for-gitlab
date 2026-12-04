@@ -18,6 +18,13 @@
   .rule .open:hover .go, .rule .open:focus-visible .go { visibility: visible; }
   .rule.here .open { box-shadow: inset 2px 0 0 #6b4fbb; }
   .rule .tag { margin-right: 2px; }
+  /* The account reads as plain text; the dropdown shows itself only on hover or keyboard focus. */
+  select.who { appearance: none; border-color: transparent; background: transparent no-repeat right 5px center; color: #737278; padding: 2px 18px 2px 4px; max-width: 150px; cursor: pointer; }
+  select.who:hover, select.who:focus-visible { border-color: #dcdcde; color: #1f1e24; outline: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23737278' stroke-width='1.5'/%3E%3C/svg%3E"); }
+  .undo { display: flex; align-items: center; gap: 8px; padding: 2px 2px 2px 6px; margin-left: -6px; border-radius: 5px; background: #f0f0f2; color: #737278; }
+  .undo button { padding: 1px 8px; }
+  .undo span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button { font: inherit; padding: 4px 10px; border: 1px solid #bfbfc3; border-radius: 5px; background: #fff; cursor: pointer; }
   button:hover { background: #f0f0f2; }
   button.primary { background: #6b4fbb; border-color: #6b4fbb; color: #fff; width: 100%; padding: 7px; margin-top: 4px; }

@@ -80,7 +80,8 @@ async function render() {
           el('code', {}, ns),
           el('span', { className: 'go', ariaHidden: 'true' }, '↗')),
         here ? el('span', { className: 'tag', title: 'The tab you are on is in this group' }, 'this page') : '',
-        el('span', { className: 'muted' }, '→ ' + name),
+        el('span', { className: 'muted' }, '→'),
+        accountPicker(ns, name, s.accounts),
         el('button', { className: 'x', title: 'Remove', onclick: () => removeRule(ns, name) }, '✕'))
     );
   }
@@ -104,6 +105,17 @@ async function act(msg) {
 }
 
 let prefilled = false;
+
+// The rule's account, changeable in place.
+function accountPicker(ns, name, accounts) {
+  const names = accounts.map((a) => a.name);
+  if (!names.includes(name)) names.push(name);
+  const sel = el('select', {
+    className: 'who', title: 'Account for ' + ns,
+    onchange: () => act({ type: 'setRule', ns, name: sel.value }),
+  }, ...names.map((n) => el('option', { value: n, selected: n === name }, n)));
+  return sel;
+}
 
 // A removed rule can be brought back for a few seconds.
 let removed = null;
