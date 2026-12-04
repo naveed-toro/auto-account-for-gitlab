@@ -420,10 +420,47 @@ async function switchForRule(d) {
 
 chrome.webRequest.onBeforeRequest.addListener(
   (d) => {
-    if (d.tabId >= 0 && d.method === 'GET') switchForRule(d);
+    if (d.tabId < 0 || d.method !== 'GET') return;
+    clearStuck(d.tabId);
+    switchForRule(d);
   },
   { urls: [ORIGIN + '/*'], types: ['main_frame'] }
 );
+
+// --- A page none of the saved accounts can open: the icon says so on that tab, and the menu offers to add
+// the account that can. Once it is added, the page opens again and its group is remembered for it.
+async function markStuck(tabId, url) {
+  const { stuckTabs = {} } = await chrome.storage.session.get('stuckTabs');
+  await chrome.storage.session.set({ stuckTabs: { ...stuckTabs, [tabId]: url } });
+  try { await chrome.action.setBadgeText({ tabId, text: '?' }); } catch {}
+}
+
+async function clearStuck(tabId) {
+  const { stuckTabs = {} } = await chrome.storage.session.get('stuckTabs');
+  if (!(tabId in stuckTabs)) return;
+  delete stuckTabs[tabId];
+  await chrome.storage.session.set({ stuckTabs });
+  try { await chrome.action.setBadgeText({ tabId, text: null }); } catch {}
+}
+
+// The browser wipes a tab's own badge once its page has loaded, which can be after the 404 was seen: so the
+// "?" is put back when the page is complete.
+chrome.tabs.onUpdated.addListener(async (tabId, info) => {
+  if (info.status !== 'complete') return;
+  const { stuckTabs = {} } = await chrome.storage.session.get('stuckTabs');
+  if (tabId in stuckTabs) try { await chrome.action.setBadgeText({ tabId, text: '?' }); } catch {}
+});
+
+// Back from adding an account for a page none could open: open that page with it. True when it did.
+async function returnAfterAdding(tabId, me) {
+  const { returnTo } = await chrome.storage.session.get('returnTo');
+  if (!returnTo || returnTo.tabId !== tabId || me === returnTo.from) return false;
+  await chrome.storage.session.remove('returnTo');
+  // As if a 404 had switched to it: the page's success then remembers its group for this account.
+  pending.set(tabId, { ns: namespaceOf(returnTo.url), origin: returnTo.from, tried: new Set([returnTo.from, me]), switched: true, t: Date.now() });
+  await chrome.tabs.update(tabId, { url: returnTo.url });
+  return true;
+}
 
 // --- A page that answers 404: try the other accounts, remember what works ----
 async function handle404(d) {
@@ -431,8 +468,9 @@ async function handle404(d) {
   if (!ns) return;
   const st = await getState();
   const names = Object.keys(st.accounts);
-  if (names.length < 2) return;
   if (await pausedUntil()) { pending.delete(d.tabId); return; }
+  if (names.length === 1) { await markStuck(d.tabId, d.url); return; } // no other account to try
+  if (names.length < 2) return;
 
   const me = await identify();
   if (me && me !== st.active) await setActive(me);
@@ -450,6 +488,7 @@ async function handle404(d) {
     // Nobody can open it: put the starting account back.
     pending.delete(d.tabId);
     if (p.origin && p.origin !== me) await switchTo(p.origin);
+    await markStuck(d.tabId, d.url);
     return;
   }
   if (!mayReload(d.tabId)) { pending.delete(d.tabId); return; }
@@ -461,13 +500,15 @@ async function handle404(d) {
 async function handleSuccess(d) {
   // Whoever signs in to GitLab here is remembered, with no click in the menu.
   if (!new URL(d.url).pathname.startsWith('/users/')) {
-    await locked(async () => {
+    const as = await locked(async () => {
       const me = await rememberSignedIn();
       // undefined: GitLab cannot be asked now (it asked us to slow down), so the page is the account in use's.
-      const as = me === undefined && (await chrome.cookies.get({ url: ORIGIN, name: SESSION_COOKIE }))
+      const who = me === undefined && (await chrome.cookies.get({ url: ORIGIN, name: SESSION_COOKIE }))
         ? (await getState()).active : me;
-      if (as) { await addRecent(d.url, as); await addMr(d.url, as); await markSeen(d.tabId, d.url); }
+      if (who) { await addRecent(d.url, who); await addMr(d.url, who); await markSeen(d.tabId, d.url); }
+      return who;
     });
+    if (as && (await returnAfterAdding(d.tabId, as))) return;
   }
 
   const p = pending.get(d.tabId);
@@ -484,7 +525,8 @@ async function handleSuccess(d) {
 chrome.webRequest.onCompleted.addListener(
   (d) => {
     if (d.tabId < 0 || d.method !== 'GET') return;
-    if (d.statusCode === 404) handle404(d);
+    // A 404 is not listed later from its open tab either: nobody opened that page.
+    if (d.statusCode === 404) { markSeen(d.tabId, d.url); handle404(d); }
     else if (d.statusCode >= 200 && d.statusCode < 300) handleSuccess(d);
   },
   { urls: [ORIGIN + '/*'], types: ['main_frame'] }
@@ -501,7 +543,7 @@ chrome.webRequest.onCompleted.addListener(
   ['responseHeaders']
 );
 
-chrome.tabs.onRemoved.addListener((id) => { pending.delete(id); reloads.delete(id); });
+chrome.tabs.onRemoved.addListener((id) => { pending.delete(id); reloads.delete(id); clearStuck(id); });
 
 // Opens a gitlab.com address with the account it needs: its group's rule, else `account`.
 async function openAs(url, account) {
@@ -515,7 +557,7 @@ async function openAs(url, account) {
 const commands = {
   // quick: answer from what is saved, so the popup fills at once. The full answer
   // asks GitLab who is signed in, which takes a network round trip.
-  async state({ url, quick }) {
+  async state({ url, tabId, quick }) {
     const before = await getState();
     // The full answer first remembers a signed-in account the extension has not seen yet.
     const me = quick ? null : (await locked(rememberSignedIn)) || null;
@@ -529,6 +571,7 @@ const commands = {
       rules: st.rules,
       recent: st.recent.filter((r) => st.accounts[r.account]),
       mrs: shownMrs(st),
+      stuck: tabId >= 0 && tabId in (((await chrome.storage.session.get('stuckTabs')).stuckTabs) || {}),
       checkedAt: ((await chrome.storage.session.get('mrsAsked')).mrsAsked || {})[st.active] || 0,
       folded: st.folded, // projects whose merge requests are folded away in the menu
       here: url ? namespaceOf(url) : null, // group of the tab the popup was opened on
@@ -551,7 +594,8 @@ const commands = {
     if (!name) await chrome.storage.local.set({ awaitingNew: false });
     return { ok: Boolean(name) };
   },
-  async addAnother() {
+  // With returnTo (from a page none of the accounts could open), that tab signs in, then opens the page again.
+  async addAnother({ returnTo, tabId } = {}) {
     const r = await locked(async () => {
       // A sign-in not saved yet is saved first, or clearing would sign it out for good.
       const cur = await rememberSignedIn();
@@ -562,9 +606,15 @@ const commands = {
       await clearCookies(); // local only — the saved sessions stay valid
       await chrome.storage.local.set({ awaitingNew: true });
       await setActive(null);
-      return { ok: true };
+      return { ok: true, from: cur };
     });
-    if (r.ok) await chrome.tabs.create({ url: ORIGIN + '/users/sign_in' });
+    if (!r.ok) return r;
+    if (returnTo && tabId >= 0) {
+      await chrome.storage.session.set({ returnTo: { url: returnTo, tabId, from: r.from } });
+      await chrome.tabs.update(tabId, { url: ORIGIN + '/users/sign_in' });
+    } else {
+      await chrome.tabs.create({ url: ORIGIN + '/users/sign_in' });
+    }
     return r;
   },
   // A recent project opens with the account it needs: its group's rule, else the one that opened it.

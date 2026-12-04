@@ -16,9 +16,10 @@ async function render() {
     // The URL is readable only on gitlab.com tabs (host permission); elsewhere it is undefined.
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const url = tab && tab.url;
-    const quick = answer(await send({ type: 'state', url, quick: true }));
+    const tabId = tab ? tab.id : -1;
+    const quick = answer(await send({ type: 'state', url, tabId, quick: true }));
     if (id === renderId) draw(quick);
-    const full = answer(await send({ type: 'state', url }));
+    const full = answer(await send({ type: 'state', url, tabId }));
     if (id === renderId) draw(full);
     // Where the merge requests stand, asked of GitLab only now, so the menu never waits for it.
     const fresh = answer(await send({ type: 'mergeRequests' }));
@@ -64,6 +65,15 @@ function draw(s) {
     } else if (s.signedOut) {
       note.append(el('div', { className: 'note' },
         el('b', {}, s.active), ' is signed out of GitLab. Sign in to it again; it is picked up on its own.'));
+    } else if (s.stuck) {
+      // The page in this tab answered 404 for every saved account: offer to add the one that can.
+      note.append(el('div', { className: 'note' },
+        el('b', {}, 'None of your saved accounts can open this page.'),
+        el('div', {}, 'If another of your GitLab accounts can, add it: the page then opens with it.'),
+        el('button', {
+          className: 'primary', onclick: addForThisPage,
+          title: "Opens GitLab's sign-in in this tab and keeps your saved accounts. Don't use GitLab's own Sign out link: it would end the saved sign-in.",
+        }, '+ Add that account')));
     } else if (!s.accounts.length) {
       note.append(
         el('div', { className: 'note' },
@@ -74,7 +84,8 @@ function draw(s) {
   }
 
   // A second account is added once there is a first: one quiet line at the bottom, its why in the tooltip.
-  $('addAnother').hidden = !s.accounts.length;
+  // (Not while the note above offers the same for this page.)
+  $('addAnother').hidden = !s.accounts.length || s.stuck;
 
   // Accounts
   const list = $('accounts');
@@ -282,6 +293,13 @@ async function undoRemove() {
 function openSignIn() {
   chrome.tabs.create({ url: 'https://gitlab.com/users/sign_in' });
   window.close();
+}
+
+async function addForThisPage() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const r = await send({ type: 'addAnother', returnTo: tab.url, tabId: tab.id });
+  if (r && r.ok) window.close();
+  else render();
 }
 
 $('addAnother').onclick = async () => {
