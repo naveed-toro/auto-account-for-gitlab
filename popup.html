@@ -43,6 +43,26 @@
   .proj .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proj .acc { font-size: 12px; white-space: nowrap; }
   .add input { flex: 1; }
+  .group { margin-bottom: 4px; }
+  button.proj { border: none; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; align-items: center; }
+  .proj .chev { flex: none; width: 10px; height: 10px; display: flex; align-items: center; justify-content: center; margin-right: -2px; }
+  .proj .chev::before { content: ''; width: 5px; height: 5px; border: solid #737278; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+  .proj[aria-expanded="false"] .chev::before { transform: translateX(-1px) rotate(-45deg); }
+  .proj .chev.none::before { display: none; }
+  .proj .count { font-size: 12px; white-space: nowrap; }
+  .projrow .go { flex: none; padding: 2px 7px; border-radius: 5px; color: #6b4fbb; text-decoration: none; }
+  .projrow .go:hover, .projrow .go:focus-visible { background: #f4f0ff; outline: none; }
+  .mrrow { display: flex; align-items: center; gap: 2px; margin-left: 12px; }
+  .mr { flex: 1; min-width: 0; display: block; padding: 3px 6px; border-radius: 5px; color: inherit; text-decoration: none; }
+  .mr:hover, .mr:focus-visible { background: #f4f0ff; outline: none; }
+  .mr .top { display: flex; align-items: baseline; gap: 8px; }
+  .mr .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mr .sub { font-size: 12px; }
+  .st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; white-space: nowrap; background: #f0f0f2; color: #626168; }
+  .st-merged, .st-approved { background: #e3f4e8; color: #1d6b38; }
+  .st-changes { background: #fdf1dd; color: #94520a; }
+  .st-conflict { background: #fde8e7; color: #b42318; }
+  .st-reviewed { background: #e8f0fd; color: #1f5fbf; }
 </style>
 </head>
 <body>
@@ -52,7 +72,7 @@
   <section id="recentBox">
     <h2>Recent projects</h2>
     <div id="recent"></div>
-    <div class="muted" id="recentEmpty">Projects you open on GitLab show up here, one click away.</div>
+    <div class="muted" id="recentEmpty">Projects and merge requests you open on GitLab show up here, one click away.</div>
   </section>
   <div class="next" id="next">Add your other GitLab account. Then every link opens with the account that can see it.</div>
   <button class="primary" id="addAnother">+ Add another account</button>

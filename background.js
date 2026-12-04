@@ -19,7 +19,7 @@ const RESERVED = new Set([
 const pending = new Map();
 
 const getState = () =>
-  chrome.storage.local.get({ accounts: {}, rules: {}, active: null, awaitingNew: false, removed: [], recent: [] });
+  chrome.storage.local.get({ accounts: {}, rules: {}, active: null, awaitingNew: false, removed: [], recent: [], mergeRequests: [], folded: [] });
 
 // Serialise cookie swaps: two tabs must never interleave them.
 let chain = Promise.resolve();
@@ -56,12 +56,134 @@ function projectOf(urlStr) {
 // The projects opened here, newest first, each with the account that opened it. Kept only here.
 const RECENT_MAX = 10;
 
-async function addRecent(url, account) {
+async function addRecent(url, account, at = Date.now()) {
   const path = projectOf(url);
   if (!path) return;
   const { recent } = await getState();
   const rest = recent.filter((r) => r.path.toLowerCase() !== path.toLowerCase());
-  await chrome.storage.local.set({ recent: [{ path, account, at: Date.now() }, ...rest].slice(0, RECENT_MAX) });
+  const next = [...rest, { path, account, at }].sort((a, b) => b.at - a.at);
+  await chrome.storage.local.set({ recent: next.slice(0, RECENT_MAX) });
+}
+
+// The merge request a page shows: { project: 'acme/web-app', iid: 12 } for gitlab.com/acme/web-app/-/merge_requests/12/diffs.
+function mrOf(urlStr) {
+  const project = projectOf(urlStr);
+  if (!project) return null;
+  const parts = new URL(urlStr).pathname.split('/').filter(Boolean);
+  const dash = parts.indexOf('-');
+  const iid = dash >= 0 && parts[dash + 1] === 'merge_requests' ? Number(parts[dash + 2]) : 0;
+  return iid > 0 ? { project, iid } : null;
+}
+
+// The merge requests opened here (GitLab opens one's page as soon as it is created), newest first,
+// each with the account that opened it and, once GitLab was asked, where it stands.
+// One stays until 3 days after it is merged or closed and was last opened, or until ✕: one merged long
+// ago and opened today (say, from a ticket) is shown as merged.
+const MR_KEEP = 30;
+const MR_DONE_MS = 3 * 86400000;
+const MR_TTL_MS = 60000; // GitLab is asked only when the menu opens, at most once a minute per account
+
+const sameMr = (a, b) => a.iid === b.iid && a.project.toLowerCase() === b.project.toLowerCase();
+const mrGone = (m) => m.finishedAt && Date.now() - Math.max(m.finishedAt, m.at) > MR_DONE_MS;
+// The ones the menu shows: of saved accounts, and not finished for 3 days yet.
+const shownMrs = (st) => st.mergeRequests.filter((m) => st.accounts[m.account] && !mrGone(m));
+
+async function addMr(url, account, at = Date.now()) {
+  const mr = mrOf(url);
+  if (!mr) return;
+  const { mergeRequests: mrs } = await getState();
+  const old = mrs.find((m) => sameMr(m, mr)) || {};
+  const rest = mrs.filter((m) => !sameMr(m, mr) && !mrGone(m));
+  const next = [...rest, { ...old, ...mr, account, at }].sort((a, b) => b.at - a.at);
+  await chrome.storage.local.set({ mergeRequests: next.slice(0, MR_KEEP) });
+}
+
+// A page load can go unseen: the browser may not wake the extension in time, or GitLab may have asked us
+// to slow down just then. So when the menu opens, open gitlab.com tabs that are not in the lists yet are
+// added. Each tab and address only once, so ✕ is not undone by a tab that stays open.
+async function addOpenTabs(me) {
+  const { seenTabs = {} } = await chrome.storage.session.get('seenTabs');
+  const st = await getState();
+  const seen = {};
+  for (const t of await chrome.tabs.query({ url: ORIGIN + '/*' })) {
+    if (!t.url) continue;
+    seen[t.id] = t.url;
+    if (seenTabs[t.id] === t.url) continue;
+    const account = st.rules[namespaceOf(t.url)] || me;
+    const at = t.lastAccessed || Date.now();
+    const project = projectOf(t.url), mr = mrOf(t.url);
+    if (project && !st.recent.some((r) => r.path.toLowerCase() === project.toLowerCase())) await addRecent(t.url, account, at);
+    if (mr && !st.mergeRequests.some((m) => sameMr(m, mr))) await addMr(t.url, account, at);
+  }
+  await chrome.storage.session.set({ seenTabs: seen });
+}
+
+async function markSeen(tabId, url) {
+  const { seenTabs = {} } = await chrome.storage.session.get('seenTabs');
+  await chrome.storage.session.set({ seenTabs: { ...seenTabs, [tabId]: url } });
+}
+
+async function api(path) {
+  const r = await fetch(ORIGIN + '/api/v4/' + path, { credentials: 'include', cache: 'no-store' });
+  if (r.status === 429) { await pause(r.headers.get('Retry-After')); throw Object.assign(new Error('429'), { paused: true }); }
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+
+// One word for where a merge request stands, as its author sees it.
+function mrStatus(m, reviewers) {
+  if (m.state === 'merged' || m.state === 'closed') return m.state;
+  if (m.draft) return 'draft';
+  if (m.has_conflicts) return 'conflict';
+  const seen = new Set(reviewers.map((r) => r.state));
+  if (seen.has('requested_changes')) return 'changes';
+  if (seen.has('approved')) return 'approved';
+  if (seen.has('reviewed')) return 'reviewed';
+  return 'waiting';
+}
+
+// Asks GitLab where the signed-in account's unfinished merge requests stand: true when one changed.
+// One request per project, plus the reviewers of each open one; never while GitLab asked us to slow down.
+// At most once a minute, unless one was never asked about yet.
+async function refreshMrs(account) {
+  const { mrsAsked = {} } = await chrome.storage.session.get('mrsAsked');
+  const todo = (await getState()).mergeRequests.filter((m) => m.account === account && !m.finishedAt);
+  if (!todo.length || (await pausedUntil())) return false;
+  if (Date.now() - (mrsAsked[account] || 0) < MR_TTL_MS && todo.every((m) => m.checkedAt)) return false;
+  await chrome.storage.session.set({ mrsAsked: { ...mrsAsked, [account]: Date.now() } });
+  const found = [];
+  for (const project of new Set(todo.map((m) => m.project))) {
+    const id = encodeURIComponent(project);
+    const iids = todo.filter((m) => m.project === project).map((m) => 'iids[]=' + m.iid).join('&');
+    try {
+      for (const m of await api(`projects/${id}/merge_requests?${iids}&per_page=100`)) {
+        const asked = m.state === 'opened' && !m.draft && !m.has_conflicts;
+        const reviewers = asked
+          ? await api(`projects/${id}/merge_requests/${m.iid}/reviewers`).catch((e) => { if (e.paused) throw e; return []; })
+          : [];
+        const done = m.state === 'merged' || m.state === 'closed';
+        found.push({ project, iid: m.iid, title: m.title, target: m.target_branch, status: mrStatus(m, reviewers),
+          finishedAt: done ? Date.parse(m.merged_at || m.closed_at || m.updated_at) : 0 });
+      }
+    } catch (e) {
+      if (e.paused) return false; // one project GitLab won't answer for does not stop the others
+    }
+  }
+  // The answer belongs to the account only if it is still the one signed in.
+  if ((await identify()) !== account) return false;
+  const { mergeRequests: mrs } = await getState();
+  const checkedAt = Date.now();
+  let changed = false;
+  const next = mrs.map((m) => {
+    if (m.account !== account || !todo.some((t) => sameMr(t, m))) return m;
+    const f = found.find((x) => sameMr(x, m));
+    if (!f) return { ...m, checkedAt }; // asked, so not asked again at once; it keeps what it had
+    const n = { ...m, title: f.title, target: f.target, status: f.status, finishedAt: f.finishedAt, checkedAt };
+    if (['title', 'target', 'status', 'finishedAt'].some((k) => n[k] !== m[k])) changed = true;
+    return n;
+  });
+  await chrome.storage.local.set({ mergeRequests: next.filter((m) => !mrGone(m)) });
+  return changed;
 }
 
 // --- Safeguards: the extension must never push GitLab into rate-limiting the user ---
@@ -312,7 +434,10 @@ async function handleSuccess(d) {
   if (!new URL(d.url).pathname.startsWith('/users/')) {
     await locked(async () => {
       const me = await rememberSignedIn();
-      if (me) await addRecent(d.url, me);
+      // undefined: GitLab cannot be asked now (it asked us to slow down), so the page is the account in use's.
+      const as = me === undefined && (await chrome.cookies.get({ url: ORIGIN, name: SESSION_COOKIE }))
+        ? (await getState()).active : me;
+      if (as) { await addRecent(d.url, as); await addMr(d.url, as); await markSeen(d.tabId, d.url); }
     });
   }
 
@@ -349,6 +474,14 @@ chrome.webRequest.onCompleted.addListener(
 
 chrome.tabs.onRemoved.addListener((id) => { pending.delete(id); reloads.delete(id); });
 
+// Opens a gitlab.com address with the account it needs: its group's rule, else `account`.
+async function openAs(url, account) {
+  const st = await getState();
+  const target = st.rules[namespaceOf(url)] || account;
+  if (st.accounts[target]) await switchTo(target); // checks who is signed in now; no-op if it is them
+  await chrome.tabs.create({ url });
+}
+
 // --- Popup commands ---------------------------------------------------------
 const commands = {
   // quick: answer from what is saved, so the popup fills at once. The full answer
@@ -357,18 +490,21 @@ const commands = {
     const before = await getState();
     // The full answer first remembers a signed-in account the extension has not seen yet.
     const me = quick ? null : (await locked(rememberSignedIn)) || null;
+    // While paused GitLab cannot be asked, so an unknown session keeps the saved active account.
+    const active = me === null && (await pausedUntil()) ? before.active : me;
+    if (!quick && active) await locked(() => addOpenTabs(active));
     const st = quick ? before : await getState();
     const saved = {
       awaitingNew: st.awaitingNew,
       accounts: Object.entries(st.accounts).map(([name, a]) => ({ name, savedAt: a.savedAt })),
       rules: st.rules,
       recent: st.recent.filter((r) => st.accounts[r.account]),
+      mrs: shownMrs(st),
+      folded: st.folded, // projects whose merge requests are folded away in the menu
       here: url ? namespaceOf(url) : null, // group of the tab the popup was opened on
       paused: await pausedUntil(), // when GitLab asked to slow down: time it ends
     };
     if (quick) return { ...saved, quick: true, active: st.active };
-    // While paused GitLab cannot be asked, so an unknown session keeps the saved active account.
-    const active = me === null && saved.paused ? before.active : me;
     if (active !== st.active) await setActive(active);
     const user = await whoami(); // null: signed out; undefined: unknown (paused or offline)
     // Refresh the saved session without making the popup wait. Check again inside the lock:
@@ -404,16 +540,43 @@ const commands = {
   // A recent project opens with the account it needs: its group's rule, else the one that opened it.
   async open({ path }) {
     const st = await getState();
-    const item = st.recent.find((r) => r.path === path);
+    const item = st.recent.find((r) => r.path === path) || st.mergeRequests.find((m) => m.project === path);
     if (!item) return { ok: false };
-    const target = st.rules[namespaceOf(ORIGIN + '/' + path)] || item.account;
-    if (st.accounts[target]) await switchTo(target); // checks who is signed in now; no-op if it is them
-    await chrome.tabs.create({ url: ORIGIN + '/' + path });
+    await openAs(ORIGIN + '/' + path, item.account);
     return { ok: true };
   },
+  // ✕ on a project: it leaves the list with its merge requests.
   async forget({ path }) {
-    const { recent } = await getState();
-    await chrome.storage.local.set({ recent: recent.filter((r) => r.path !== path) });
+    const { recent, mergeRequests: mrs, folded } = await getState();
+    const other = (p) => p.toLowerCase() !== path.toLowerCase();
+    await chrome.storage.local.set({ recent: recent.filter((r) => other(r.path)),
+      mergeRequests: mrs.filter((m) => other(m.project)), folded: folded.filter(other) });
+    return { ok: true };
+  },
+  // The arrow before a project folds its merge requests away, or opens them again.
+  async fold({ path }) {
+    const { recent, mergeRequests: mrs, folded } = await getState();
+    const key = path.toLowerCase();
+    const listed = (p) => recent.some((r) => r.path.toLowerCase() === p) || mrs.some((m) => m.project.toLowerCase() === p);
+    const rest = folded.filter((p) => p !== key && listed(p)); // a project gone from the list is not kept
+    await chrome.storage.local.set({ folded: folded.includes(key) ? rest : [...rest, key] });
+    return { ok: true };
+  },
+  // Asks GitLab again where the merge requests stand (the menu calls this on opening).
+  async mergeRequests() {
+    const me = await identify();
+    const changed = me ? await refreshMrs(me) : false;
+    return { changed, mrs: shownMrs(await getState()) };
+  },
+  async openMr({ project, iid }) {
+    const item = (await getState()).mergeRequests.find((m) => sameMr(m, { project, iid }));
+    if (!item) return { ok: false };
+    await openAs(`${ORIGIN}/${item.project}/-/merge_requests/${item.iid}`, item.account);
+    return { ok: true };
+  },
+  async forgetMr({ project, iid }) {
+    const { mergeRequests: mrs } = await getState();
+    await chrome.storage.local.set({ mergeRequests: mrs.filter((m) => !sameMr(m, { project, iid })) });
     return { ok: true };
   },
   async switch({ name }) {
@@ -430,7 +593,8 @@ const commands = {
     // Removed means removed: it is not saved again just because it is still signed in.
     const removed = st.removed.includes(user) ? st.removed : [...st.removed, user];
     const recent = st.recent.filter((r) => r.account !== name);
-    await chrome.storage.local.set({ accounts: st.accounts, rules: st.rules, removed, recent });
+    const mrs = st.mergeRequests.filter((m) => m.account !== name);
+    await chrome.storage.local.set({ accounts: st.accounts, rules: st.rules, removed, recent, mergeRequests: mrs });
     if (st.active === name) await setActive(null);
     await showBadge();
     return { ok: true };

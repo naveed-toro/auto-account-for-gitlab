@@ -12,14 +12,33 @@ let renderId = 0;
 
 async function render() {
   const id = ++renderId;
-  // The URL is readable only on gitlab.com tabs (host permission); elsewhere it is undefined.
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const url = tab && tab.url;
-  const quick = await send({ type: 'state', url, quick: true });
-  if (id === renderId) draw(quick);
-  const full = await send({ type: 'state', url });
-  if (id === renderId) draw(full);
+  try {
+    // The URL is readable only on gitlab.com tabs (host permission); elsewhere it is undefined.
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const url = tab && tab.url;
+    const quick = answer(await send({ type: 'state', url, quick: true }));
+    if (id === renderId) draw(quick);
+    const full = answer(await send({ type: 'state', url }));
+    if (id === renderId) draw(full);
+    // Where the merge requests stand, asked of GitLab only now, so the menu never waits for it.
+    const fresh = answer(await send({ type: 'mergeRequests' }));
+    if (id === renderId && fresh.changed) draw({ ...full, mrs: fresh.mrs });
+  } catch (e) {
+    // Said, not hidden: a menu that silently shows old data is worse than one that says what broke.
+    $('note').replaceChildren(el('div', { className: 'note' }, el('b', {}, 'Something went wrong: '), String(e.message || e)));
+  }
 }
+
+// The background's reply, or an error it reported.
+function answer(r) {
+  if (!r || r.error) throw new Error(r ? r.error : 'no answer from the extension');
+  return r;
+}
+
+const MR_STATUS = {
+  merged: 'Merged', approved: 'Approved', changes: 'Changes requested', conflict: 'Conflict',
+  reviewed: 'Reviewed', waiting: 'Waiting for review', draft: 'Draft', closed: 'Closed',
+};
 
 function draw(s) {
   // Notice area: only GitLab's answer, not the quick one, tells who is signed in.
@@ -74,22 +93,48 @@ function draw(s) {
     );
   }
 
-  // Recent projects: a shortcut to one's own work. One click opens one with the account it needs.
+  // Recent projects: a shortcut to one's own work, each with the merge requests opened in it and where
+  // they stand. Like folders and files: a project with merge requests opens and closes its list with a
+  // click on its row, and ↗ opens the project; one without opens with a click. All with the account it needs.
   const several = s.accounts.length > 1;
-  const recent = (s.recent || []).slice(0, 5);
+  const groups = new Map(); // project, lower case -> { path, account, at, mrs }
+  for (const r of s.recent || []) groups.set(r.path.toLowerCase(), { ...r, mrs: [] });
+  for (const m of s.mrs || []) {
+    const key = m.project.toLowerCase();
+    if (!groups.has(key)) groups.set(key, { path: m.project, account: m.account, at: m.at, mrs: [] });
+    const g = groups.get(key);
+    g.mrs.push(m);
+    g.at = Math.max(g.at, m.at);
+  }
+  // The five newest projects, and any older one that still has a merge request to follow.
+  const projects = [...groups.values()].sort((a, b) => b.at - a.at).filter((g, i) => i < 5 || g.mrs.length);
+  const anyMrs = projects.some((g) => g.mrs.length);
   $('recentBox').hidden = !s.accounts.length;
-  $('recentEmpty').hidden = Boolean(recent.length);
-  $('recent').replaceChildren(...recent.map((r) => {
-    const cut = r.path.lastIndexOf('/') + 1;
-    return el('div', { className: 'projrow' },
-      el('a', {
-        className: 'proj', href: 'https://gitlab.com/' + r.path,
-        title: 'Open gitlab.com/' + r.path + (several ? ' as ' + r.account : ''),
-        onclick: (e) => { e.preventDefault(); openProject(r.path); },
-      },
-        el('span', { className: 'path' }, el('span', { className: 'muted' }, r.path.slice(0, cut)), el('b', {}, r.path.slice(cut))),
-        several ? el('span', { className: 'acc muted' }, r.account) : ''),
-      el('button', { className: 'x', title: 'Remove from this list', onclick: () => act({ type: 'forget', path: r.path }) }, '✕'));
+  $('recentEmpty').hidden = Boolean(projects.length);
+  $('recent').replaceChildren(...projects.map((g) => {
+    const cut = g.path.lastIndexOf('/') + 1;
+    const n = g.mrs.length;
+    const open = !(s.folded || []).includes(g.path.toLowerCase());
+    const address = 'https://gitlab.com/' + g.path;
+    const openTitle = 'Open gitlab.com/' + g.path + (several ? ' as ' + g.account : '');
+    const inner = [
+      anyMrs ? el('span', { className: 'chev' + (n ? '' : ' none') }) : '',
+      el('span', { className: 'path' }, el('span', { className: 'muted' }, g.path.slice(0, cut)), el('b', {}, g.path.slice(cut))),
+      n && !open ? el('span', { className: 'count muted' }, n + (n === 1 ? ' merge request' : ' merge requests')) : '',
+      several ? el('span', { className: 'acc muted' }, g.account) : '',
+    ];
+    const row = n
+      ? el('button', {
+        className: 'proj', ariaExpanded: String(open), title: (open ? 'Hide' : 'Show') + ' its merge requests',
+        onclick: () => act({ type: 'fold', path: g.path }),
+      }, ...inner)
+      : el('a', { className: 'proj', href: address, title: openTitle, onclick: (e) => { e.preventDefault(); openProject(g.path); } }, ...inner);
+    return el('div', { className: 'group' },
+      el('div', { className: 'projrow' },
+        row,
+        n ? el('a', { className: 'go', href: address, title: openTitle, onclick: (e) => { e.preventDefault(); openProject(g.path); } }, '↗') : '',
+        el('button', { className: 'x', title: 'Remove from this list', onclick: () => act({ type: 'forget', path: g.path }) }, '✕')),
+      ...(open ? g.mrs.map(mrRow) : []));
   }));
 
   // Rules: sorted, so a removed rule's Undo bar sits where the rule was.
@@ -145,6 +190,21 @@ function draw(s) {
   }
 }
 
+// A merge request under its project: its title, where it stands, and the branch it goes to.
+function mrRow(m) {
+  const ref = '!' + m.iid;
+  return el('div', { className: 'mrrow' },
+    el('a', {
+      className: 'mr', href: `https://gitlab.com/${m.project}/-/merge_requests/${m.iid}`, title: 'Open merge request ' + ref,
+      onclick: (e) => { e.preventDefault(); openMr(m); },
+    },
+      el('div', { className: 'top' },
+        el('span', { className: 'title' }, m.title || 'Merge request ' + ref),
+        m.status ? el('span', { className: 'st st-' + m.status }, MR_STATUS[m.status] || m.status) : ''),
+      el('div', { className: 'sub muted' }, m.target ? `${ref} → ${m.target}` : ref)),
+    el('button', { className: 'x', title: 'Remove from this list', onclick: () => act({ type: 'forgetMr', project: m.project, iid: m.iid }) }, '✕'));
+}
+
 // A rule reads as the addresses it covers: gitlab.com/acme/…
 function address(ns) {
   return el('code', {}, el('span', { className: 'muted' }, 'gitlab.com/'), ns, el('span', { className: 'muted' }, '/…'));
@@ -152,6 +212,11 @@ function address(ns) {
 
 async function openProject(path) {
   await send({ type: 'open', path });
+  window.close();
+}
+
+async function openMr(m) {
+  await send({ type: 'openMr', project: m.project, iid: m.iid });
   window.close();
 }
 

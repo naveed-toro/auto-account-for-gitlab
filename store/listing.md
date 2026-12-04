@@ -40,12 +40,12 @@ HOW IT WORKS
 • The first time a link gives a 404, the extension tries your other accounts. The one that opens the page is remembered for that group.
 • Next time, it switches straight away. No 404 on the way.
 • If none of your accounts can open a page, you go back to the account you started with.
-• The menu lists your recent projects from all your accounts. One click opens one with the right account.
+• The menu lists your recent projects from all your accounts, with the merge requests you opened in each and where they stand: waiting for review, approved, merged. One click opens one with the right account.
 • The toolbar badge always shows which account is in use. One click in the menu switches by hand.
 
 YOUR DATA STAYS WITH YOU
 • Your saved accounts stay in your browser, on your computer. Nothing is sent to the developer or anyone else.
-• The extension talks only to gitlab.com, to ask which account is signed in. No analytics, no tracking.
+• The extension talks only to gitlab.com, to ask which account is signed in and where your merge requests stand. No analytics, no tracking.
 • It works only on gitlab.com and can't see any other site.
 
 OPEN SOURCE
@@ -91,7 +91,7 @@ To notice when a gitlab.com page starts loading, so the extension can switch to 
 **Why the host permission `https://gitlab.com/*`**
 
 ```
-The extension works only on gitlab.com. It reads and sets gitlab.com cookies, watches gitlab.com page loads, and asks gitlab.com which account is signed in.
+The extension works only on gitlab.com. It reads and sets gitlab.com cookies, watches gitlab.com page loads, and asks gitlab.com which account is signed in and where the merge requests the user opened stand.
 ```
 
 **Remote code**
@@ -100,12 +100,13 @@ The extension works only on gitlab.com. It reads and sets gitlab.com cookies, wa
 No, I am not using remote code.
 ```
 
-**Data usage.** Tick these two, leave the rest empty:
+**Data usage.** Tick these three, leave the rest empty:
 
 - **Authentication information**: the saved gitlab.com cookies.
-- **Web history**: the gitlab.com groups the extension remembers, and the projects in its recent list.
+- **Web history**: the gitlab.com groups the extension remembers, and the projects and merge requests in its recent list.
+- **Website content**: the titles and status of the merge requests in that list.
 
-Both stay on the user's device and are never sent anywhere. Tick all three certifications: the data is not sold, not used for anything unrelated to the single purpose, and not used for credit decisions.
+All three stay on the user's device and are never sent anywhere. Tick all three certifications: the data is not sold, not used for anything unrelated to the single purpose, and not used for credit decisions.
 
 **Privacy policy URL**
 
