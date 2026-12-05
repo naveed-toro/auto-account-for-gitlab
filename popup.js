@@ -90,15 +90,16 @@ function draw(s) {
   list.replaceChildren();
   for (const a of s.accounts) {
     const isActive = a.name === s.active;
+    // The whole row of an account not in use switches to it; Use only says so. ✕ stays its own.
     list.append(
-      el('div', { className: 'row' + (isActive ? ' active' : '') },
+      el('div', { className: 'row' + (isActive ? ' active' : ' pick'), onclick: isActive ? null : () => act({ type: 'switch', name: a.name }) },
         el('span', { className: 'name', title: a.name }, a.name),
         isActive
           ? el('span', { className: 'tag' }, s.signedOut ? 'signed out' : 'in use')
-          : el('button', { onclick: () => act({ type: 'switch', name: a.name }) }, 'Use'),
+          : el('button', { className: 'use' }, 'Use'),
         el('button', {
           className: 'x', title: 'Remove',
-          onclick: () => act({ type: 'remove', name: a.name }),
+          onclick: (e) => { e.stopPropagation(); act({ type: 'remove', name: a.name }); },
         }, '✕'))
     );
   }

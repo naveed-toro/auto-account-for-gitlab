@@ -10,13 +10,17 @@
   /* Every row as tall as one with a Use button: nothing jumps on switching, and the add slot below matches. */
   .row { display: flex; align-items: center; gap: 8px; min-height: calc(1.45em + 10px); padding: 7px 8px; border: 1px solid #dcdcde; border-radius: 6px; margin-bottom: 6px; }
   .row.active { border-color: #6b4fbb; background: #f4f0ff; }
+  .row.pick { cursor: pointer; }
+  .row.pick:hover { border-color: #b9a7e8; background: #faf9fd; }
+  .row.pick:hover .use { border-color: #6b4fbb; color: #6b4fbb; }
   .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag { font-size: 11px; color: #6b4fbb; font-weight: 600; }
   button { font: inherit; padding: 4px 10px; border: 1px solid #bfbfc3; border-radius: 5px; background: #fff; cursor: pointer; }
   button:hover { background: #f0f0f2; }
   button.primary { background: #6b4fbb; border-color: #6b4fbb; color: #fff; width: 100%; padding: 7px; margin-top: 4px; }
   button.primary:hover { background: #5a3fa8; }
-  button.x { border: none; padding: 2px 6px; color: #737278; }
+  button.x { border: none; padding: 2px 6px; color: #737278; background: none; }
+  button.x:hover { background: #f0f0f2; }
   .note { background: #fdf1dd; border-radius: 6px; padding: 8px; margin-bottom: 8px; }
   .muted { color: #737278; }
   /* An empty slot under the accounts, the size of one (padding = a row's + its button's): where the next account goes. */
