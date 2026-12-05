@@ -9,12 +9,14 @@ function el(tag, props, ...kids) {
 
 // Saved data first, so the popup fills at once; then GitLab's answer updates it.
 let renderId = 0;
+let onGitlab = false; // the tab in front is a GitLab page (its address is readable only there)
 
 async function render() {
   const id = ++renderId;
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const tabId = tab ? tab.id : -1;
+    onGitlab = Boolean(tab && tab.url && tab.url.startsWith('https://gitlab.com/'));
     const quick = answer(await send({ type: 'state', tabId, quick: true }));
     if (id === renderId) draw(quick);
     const full = answer(await send({ type: 'state', tabId }));
@@ -83,9 +85,11 @@ function draw(s) {
   list.replaceChildren();
   for (const a of s.accounts) {
     const isActive = a.name === s.active;
-    // The whole row of an account not in use switches to it; Use only says so. ✕ stays its own.
+    // The whole row of an account picks it; Use only says so. ✕ stays its own. The account in use, too,
+    // where that shows something: off GitLab, its click opens GitLab's home with it.
+    const pick = !isActive || !onGitlab;
     list.append(
-      el('div', { className: 'row' + (isActive ? ' active' : ' pick'), onclick: isActive ? null : () => use(a.name) },
+      el('div', { className: 'row' + (isActive ? ' active' : '') + (pick ? ' pick' : ''), onclick: pick ? () => use(a.name) : null },
         el('span', { className: 'name' }, a.name),
         isActive
           ? el('span', { className: 'tag' }, s.signedOut ? 'signed out' : 'in use')
