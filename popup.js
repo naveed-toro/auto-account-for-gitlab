@@ -119,6 +119,8 @@ function draw(s) {
   // The five newest projects, and any older one that still has a merge request to follow.
   const projects = [...groups.values()].sort((a, b) => b.at - a.at).filter((g, i) => i < 5 || g.mrs.length);
   const anyMrs = projects.some((g) => g.mrs.length);
+  const name = (g) => g.path.slice(g.path.lastIndexOf('/') + 1).toLowerCase();
+  const twice = new Set(projects.map(name).filter((n, i, all) => all.indexOf(n) !== i));
   // While one is still open, it says when GitLab was last asked: what it follows, and how fresh.
   const following = (s.mrs || []).some((m) => m.account === s.active && !m.finishedAt);
   $('checked').textContent = following && s.checkedAt ? 'checked ' + ago(s.checkedAt) : '';
@@ -132,7 +134,8 @@ function draw(s) {
     const openTitle = 'Open gitlab.com/' + g.path + (several ? ' as ' + g.account : '');
     const inner = [
       anyMrs ? el('span', { className: 'chev' + (n ? '' : ' none') }) : '',
-      el('span', { className: 'path' }, el('span', { className: 'muted' }, g.path.slice(0, cut)), el('b', {}, g.path.slice(cut))),
+      // A project reads as its name, the way one knows a repo; its group only tells two of a name apart.
+      el('span', { className: 'path' }, twice.has(name(g)) ? el('span', { className: 'muted' }, g.path.slice(0, cut)) : '', el('b', {}, g.path.slice(cut))),
       n && !open ? el('span', { className: 'count muted' + newsClass(g.mrs) }, n + (n === 1 ? ' merge request' : ' merge requests')) : '',
       several ? el('span', { className: 'acc muted' }, g.account) : '',
     ];
