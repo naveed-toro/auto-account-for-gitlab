@@ -599,6 +599,15 @@ async function openAs(url, account) {
   await chrome.tabs.create({ url });
 }
 
+// GitLab's home, where the account in use shows itself: a home tab already open in the window comes
+// forward and loads again; else a new one opens.
+async function showHome(windowId) {
+  const isHome = (t) => { const path = new URL(t.url).pathname; return path === '/' || path.startsWith('/dashboard'); };
+  const home = (await chrome.tabs.query({ url: ORIGIN + '/*', ...(windowId !== undefined && { windowId }) })).find(isHome);
+  if (home) await chrome.tabs.update(home.id, { active: true, url: ORIGIN + '/' });
+  else await chrome.tabs.create({ url: ORIGIN + '/', ...(windowId !== undefined && { windowId }) });
+}
+
 // --- Popup commands ---------------------------------------------------------
 const commands = {
   // quick: answer from what is saved, so the popup fills at once. The full answer
@@ -744,11 +753,22 @@ const commands = {
     await showBadge();
     return { ok: true };
   },
+  // An account picked in the menu shows itself: on a GitLab page, that page opens again with it; elsewhere,
+  // GitLab's home does. Picked on a group's page, it is remembered for that group, so the reload keeps it
+  // (if it cannot open the page, the other accounts are tried, as for any 404).
   async switch({ name }) {
-    const ok = await switchTo(name);
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (ok && tab && tab.url && tab.url.startsWith(ORIGIN)) chrome.tabs.reload(tab.id);
-    return { ok };
+    const onGitlab = Boolean(tab && tab.url && tab.url.startsWith(ORIGIN + '/'));
+    const ok = await switchTo(name);
+    if (!ok) return { ok };
+    const ns = onGitlab ? namespaceOf(tab.url) : null;
+    if (ns) {
+      const st = await getState();
+      await chrome.storage.local.set({ rules: { ...st.rules, [ns]: name } });
+    }
+    if (onGitlab) await chrome.tabs.reload(tab.id);
+    else await showHome(tab ? tab.windowId : undefined);
+    return { ok, home: !onGitlab };
   },
   async remove({ name }) {
     const st = await getState();

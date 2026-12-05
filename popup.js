@@ -85,7 +85,7 @@ function draw(s) {
     const isActive = a.name === s.active;
     // The whole row of an account not in use switches to it; Use only says so. ✕ stays its own.
     list.append(
-      el('div', { className: 'row' + (isActive ? ' active' : ' pick'), onclick: isActive ? null : () => act({ type: 'switch', name: a.name }) },
+      el('div', { className: 'row' + (isActive ? ' active' : ' pick'), onclick: isActive ? null : () => use(a.name) },
         el('span', { className: 'name' }, a.name),
         isActive
           ? el('span', { className: 'tag' }, s.signedOut ? 'signed out' : 'in use')
@@ -192,6 +192,13 @@ async function openProject(path) {
 async function openMr(m) {
   await send({ type: 'openMr', project: m.project, iid: m.iid });
   window.close();
+}
+
+// An account picked: GitLab shows it, in this tab or in its home tab, where the menu then gets out of the way.
+async function use(name) {
+  const r = await send({ type: 'switch', name });
+  if (r && r.home) window.close();
+  else render();
 }
 
 async function act(msg) {
