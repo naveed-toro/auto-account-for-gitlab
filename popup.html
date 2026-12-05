@@ -57,7 +57,12 @@
   .st-changes { background: #fdf1dd; color: #94520a; }
   .st-conflict { background: #fde8e7; color: #b42318; }
   .st-reviewed { background: #e8f0fd; color: #1f5fbf; }
-  #recentEmpty .examples { margin-top: 6px; display: flex; gap: 6px; }
+  /* Tips: calm, not the orange of a warning; each one closes for good with its ✕. */
+  .tip { position: relative; background: #f6f4fb; border-radius: 6px; padding: 8px 30px 8px 10px; margin-bottom: 8px; font-size: 12px; color: #4a4950; }
+  .tip .x { position: absolute; top: 4px; right: 4px; font-size: 11px; }
+  .tip .examples { margin: 5px 0; display: flex; gap: 6px; }
+  .tip .badge { display: inline-block; min-width: 14px; padding: 0 4px; border-radius: 8px; background: #2e7d32; color: #fff; font-size: 10px; font-weight: 700; text-align: center; line-height: 15px; }
+  #tipMrs { margin-top: 8px; }
   h2 .checked { float: right; text-transform: none; letter-spacing: 0; font-weight: normal; }
   .mrrow.news.good .mr { background: #e9f5ec; }
   .mrrow.news.needs .mr { background: #fdf1dd; }
@@ -72,6 +77,7 @@
 </head>
 <body>
   <h1>Auto Account for GitLab</h1>
+  <div class="tip" id="tipLinks" hidden>Open any GitLab link: it opens with the right account.<button class="x" title="Close">✕</button></div>
   <div id="note"></div>
   <div id="accounts"></div>
   <button class="add" id="addAnother">+ Add another account</button>
@@ -79,8 +85,9 @@
   <section id="recentBox">
     <h2>Recent projects &amp; merge requests <span id="checked" class="checked"></span></h2>
     <div id="recent"></div>
-    <div class="muted" id="recentEmpty">See here if your merge request is:
+    <div class="tip" id="tipMrs" hidden>See here if your merge request is:
       <div class="examples"><span class="st">Waiting for review</span> <span class="st st-approved">Approved</span> <span class="st st-merged">Merged</span></div>
+      The icon shows <span class="badge">1</span> when one changes.<button class="x" title="Close">✕</button>
     </div>
   </section>
   <script src="popup.js"></script>

@@ -119,7 +119,10 @@ function draw(s) {
   const following = (s.mrs || []).some((m) => m.account === s.active && !m.finishedAt);
   $('checked').textContent = following && s.checkedAt ? 'checked ' + ago(s.checkedAt) : '';
   $('recentBox').hidden = !s.accounts.length;
-  $('recentEmpty').hidden = Boolean(projects.length);
+  // Tips stay until closed with their ✕; the first one only once there is an account to open links with.
+  const closed = s.tipsClosed || [];
+  $('tipLinks').hidden = !s.accounts.length || closed.includes('links');
+  $('tipMrs').hidden = closed.includes('mrs');
   $('recent').replaceChildren(...projects.map((g) => {
     const cut = g.path.lastIndexOf('/') + 1;
     const n = g.mrs.length;
@@ -208,6 +211,9 @@ $('addAnother').onclick = async () => {
   if (r && r.ok) window.close();
   else render();
 };
+for (const [id, tip] of [['tipLinks', 'links'], ['tipMrs', 'mrs']]) {
+  $(id).querySelector('.x').onclick = async () => { await send({ type: 'closeTip', tip }); render(); };
+}
 $('waiting').onclick = async () => { if ((await send({ type: 'showAdding' })).ok) window.close(); };
 $('cancelAdd').onclick = async (e) => { e.stopPropagation(); await send({ type: 'cancelAdding' }); render(); };
 

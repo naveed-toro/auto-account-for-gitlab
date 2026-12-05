@@ -620,6 +620,7 @@ const commands = {
       stuck: tabId >= 0 && tabId in (((await chrome.storage.session.get('stuckTabs')).stuckTabs) || {}),
       checkedAt: ((await chrome.storage.session.get('mrsAsked')).mrsAsked || {})[st.active] || 0,
       folded: st.folded, // projects whose merge requests are folded away in the menu
+      tipsClosed: (await chrome.storage.local.get('tipsClosed')).tipsClosed || [],
       paused: await pausedUntil(), // when GitLab asked to slow down: time it ends
     };
     if (quick) return { ...saved, quick: true, active: st.active };
@@ -668,6 +669,12 @@ const commands = {
     const adding = await cancelAdding();
     if (adding && adding.made) await chrome.tabs.remove(adding.tabId).catch(() => {});
     else if (adding && adding.back) await chrome.tabs.update(adding.tabId, { url: adding.back }).catch(() => {});
+    return { ok: true };
+  },
+  // A tip's ✕: closed for good.
+  async closeTip({ tip }) {
+    const { tipsClosed = [] } = await chrome.storage.local.get('tipsClosed');
+    if (!tipsClosed.includes(tip)) await chrome.storage.local.set({ tipsClosed: [...tipsClosed, tip] });
     return { ok: true };
   },
   // A click on the waiting slot: to the sign-in tab.
