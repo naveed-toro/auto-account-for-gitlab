@@ -28,7 +28,7 @@ Now I just click the link. If it belongs to the other account, the extension swi
 ## Use
 
 1. Sign in to GitLab as usual. The extension remembers the account on its own.
-2. For your next account, open the extension, click **+ Add another account** under your accounts and sign in in the tab that opens. It is remembered too. Use this instead of GitLab's **Sign out**, which would end the first account's saved session.
+2. For your next account, open the extension, click **+ Add another account** under your accounts and sign in in the tab that opens. It is remembered too. Use this instead of GitLab's **Sign out**, which would end the first account's saved session. Changed your mind? Click **Cancel**, or close that tab: the account you were on comes back.
 3. That's it. Open GitLab links as usual.
 
 To switch by hand, click an account. There is nothing to set up: which account opens which group is learned, and relearned, on its own.

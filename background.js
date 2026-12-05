@@ -390,7 +390,37 @@ async function showBadge() {
 
 async function setActive(name) {
   await chrome.storage.local.set({ active: name });
+  if (name) await endAdding(); // an account is in use again: no longer waiting for a new one
   await showBadge();
+}
+
+// --- Waiting for a new account's sign-in ----------------------------------------
+// "+ Add another account" signs the browser out and opens GitLab's sign-in in a tab (`adding`: that tab, the
+// account it came from). The wait ends when an account is in use again, the new one or a saved one; when
+// the user cancels it; or when its tab closes, which puts back the account it came from.
+async function endAdding() {
+  if ((await chrome.storage.local.get('awaitingNew')).awaitingNew) await chrome.storage.local.set({ awaitingNew: false });
+  await chrome.storage.session.remove('adding');
+}
+
+// Ends a wait with no new account: back to the account it came from. With tabId, only the wait of that tab.
+async function cancelAdding(tabId) {
+  const { adding } = await chrome.storage.session.get('adding');
+  if (tabId !== undefined && (!adding || adding.tabId !== tabId)) return null;
+  await chrome.storage.session.remove('adding');
+  if (!(await chrome.storage.local.get('awaitingNew')).awaitingNew) return null;
+  await chrome.storage.local.set({ awaitingNew: false });
+  if (adding && adding.back) await chrome.storage.session.remove('returnTo');
+  if (adding && adding.from) await switchTo(adding.from);
+  return adding || {};
+}
+
+// A wait whose tab is gone (closed while the extension slept, or the browser restarted) is over.
+async function dropStaleAdding() {
+  if (!(await chrome.storage.local.get('awaitingNew')).awaitingNew) return;
+  const { adding } = await chrome.storage.session.get('adding');
+  if (adding && (await chrome.tabs.get(adding.tabId).catch(() => null))) return;
+  await cancelAdding();
 }
 
 function switchTo(name) {
@@ -559,7 +589,7 @@ chrome.webRequest.onCompleted.addListener(
   ['responseHeaders']
 );
 
-chrome.tabs.onRemoved.addListener((id) => { pending.delete(id); reloads.delete(id); clearStuck(id); });
+chrome.tabs.onRemoved.addListener((id) => { pending.delete(id); reloads.delete(id); clearStuck(id); cancelAdding(id); });
 
 // Opens a gitlab.com address with the account it needs: its group's rule, else `account`.
 async function openAs(url, account) {
@@ -574,6 +604,7 @@ const commands = {
   // quick: answer from what is saved, so the popup fills at once. The full answer
   // asks GitLab who is signed in, which takes a network round trip.
   async state({ tabId, quick }) {
+    await dropStaleAdding();
     const before = await getState();
     // The full answer first remembers a signed-in account the extension has not seen yet.
     const me = quick ? null : (await locked(rememberSignedIn)) || null;
@@ -582,7 +613,7 @@ const commands = {
     if (!quick && active) await locked(() => addOpenTabs(active));
     const st = quick ? before : await getState();
     const saved = {
-      awaitingNew: st.awaitingNew,
+      adding: st.awaitingNew, // waiting for a new account's sign-in
       accounts: Object.entries(st.accounts).map(([name, a]) => ({ name, savedAt: a.savedAt })),
       recent: st.recent.filter((r) => st.accounts[r.account]),
       mrs: shownMrs(st),
@@ -624,12 +655,27 @@ const commands = {
     });
     if (!r.ok) return r;
     if (returnTo && tabId >= 0) {
-      await chrome.storage.session.set({ returnTo: { url: returnTo, tabId, from: r.from } });
+      await chrome.storage.session.set({ returnTo: { url: returnTo, tabId, from: r.from }, adding: { tabId, from: r.from, back: returnTo } });
       await chrome.tabs.update(tabId, { url: ORIGIN + '/users/sign_in' });
     } else {
-      await chrome.tabs.create({ url: ORIGIN + '/users/sign_in' });
+      const tab = await chrome.tabs.create({ url: ORIGIN + '/users/sign_in' });
+      await chrome.storage.session.set({ adding: { tabId: tab.id, from: r.from, made: true } });
     }
     return r;
+  },
+  // Cancel in the menu: back to the account it came from; the sign-in tab closes, or goes back to its page.
+  async cancelAdding() {
+    const adding = await cancelAdding();
+    if (adding && adding.made) await chrome.tabs.remove(adding.tabId).catch(() => {});
+    else if (adding && adding.back) await chrome.tabs.update(adding.tabId, { url: adding.back }).catch(() => {});
+    return { ok: true };
+  },
+  // A click on the waiting slot: to the sign-in tab.
+  async showAdding() {
+    const { adding } = await chrome.storage.session.get('adding');
+    const tab = adding && (await chrome.tabs.update(adding.tabId, { active: true }).catch(() => null));
+    if (tab) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    return { ok: Boolean(tab) };
   },
   // A recent project opens with the account it needs: its group's rule, else the one that opened it.
   async open({ path }) {

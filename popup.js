@@ -58,8 +58,6 @@ function draw(s) {
           el('div', {}, 'Signed in as ', el('b', {}, s.removedUser), ', which you removed from this list.'),
           el('button', { className: 'primary', onclick: () => act({ type: 'remember' }) }, 'Remember it again'))
       );
-    } else if (s.awaitingNew) {
-      note.append(el('div', { className: 'note' }, 'Sign in to the other account in the GitLab tab. It is saved automatically.'));
     } else if (s.signedOut) {
       note.append(el('div', { className: 'note' },
         el('b', {}, s.active), ' is signed out of GitLab. Sign in to it again; it is picked up on its own.'));
@@ -71,18 +69,14 @@ function draw(s) {
         el('button', {
           className: 'primary', onclick: addForThisPage,
         }, '+ Add that account')));
-    } else if (!s.accounts.length) {
-      note.append(
-        el('div', { className: 'note' },
-          el('div', {}, 'Sign in to GitLab in this browser. Each account you sign in with is remembered on its own.'),
-          el('button', { className: 'primary', onclick: openSignIn }, 'Open GitLab'))
-      );
     }
   }
 
-  // Once there is a first account, an empty slot under the list adds the next; its why is in the tooltip.
+  // An empty slot under the accounts adds the next one, the first too; while a sign-in is awaited it says so.
   // (Not while the note above offers the same for this page.)
-  $('addAnother').hidden = !s.accounts.length || s.stuck;
+  $('addAnother').hidden = Boolean(s.adding) || s.stuck;
+  $('addAnother').textContent = s.accounts.length ? '+ Add another account' : '+ Add your GitLab account';
+  $('waiting').hidden = !s.adding;
 
   // Accounts
   const list = $('accounts');
@@ -202,11 +196,6 @@ async function act(msg) {
   render();
 }
 
-function openSignIn() {
-  chrome.tabs.create({ url: 'https://gitlab.com/users/sign_in' });
-  window.close();
-}
-
 async function addForThisPage() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const r = await send({ type: 'addAnother', returnTo: tab.url, tabId: tab.id });
@@ -219,5 +208,7 @@ $('addAnother').onclick = async () => {
   if (r && r.ok) window.close();
   else render();
 };
+$('waiting').onclick = async () => { if ((await send({ type: 'showAdding' })).ok) window.close(); };
+$('cancelAdd').onclick = async (e) => { e.stopPropagation(); await send({ type: 'cancelAdding' }); render(); };
 
 render();

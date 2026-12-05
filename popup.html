@@ -26,6 +26,10 @@
   /* An empty slot under the accounts, the size of one (padding = a row's + its button's): where the next account goes. */
   button.add { display: flex; align-items: center; width: 100%; margin-bottom: 6px; padding: 12px 8px; border: 1px dashed #b9a7e8; border-radius: 6px; background: none; color: #6b4fbb; font-weight: 600; text-align: left; }
   button.add:hover, button.add:focus-visible { border-color: #6b4fbb; background: #f4f0ff; outline: none; }
+  /* The same slot while the new account's sign-in is awaited: a click goes to that tab. */
+  .add.waiting { box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: calc(1.45em + 26px); margin-bottom: 6px; padding: 7px 8px; border: 1px dashed #b9a7e8; border-radius: 6px; color: #6b4fbb; cursor: pointer; }
+  .add.waiting:hover { border-color: #6b4fbb; background: #f4f0ff; }
+  .add.waiting span { flex: 1; }
   .projrow { display: flex; align-items: center; gap: 2px; }
   .proj { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 5px 6px; margin-left: -6px; border-radius: 5px; color: inherit; text-decoration: none; }
   .proj:hover, .proj:focus-visible { background: #f4f0ff; outline: none; }
@@ -71,6 +75,7 @@
   <div id="note"></div>
   <div id="accounts"></div>
   <button class="add" id="addAnother">+ Add another account</button>
+  <div class="add waiting" id="waiting" hidden><span>Waiting for sign-in…</span><button id="cancelAdd">Cancel</button></div>
   <section id="recentBox">
     <h2>Recent projects &amp; merge requests <span id="checked" class="checked"></span></h2>
     <div id="recent"></div>
