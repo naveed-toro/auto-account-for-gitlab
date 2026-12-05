@@ -70,7 +70,6 @@ function draw(s) {
         el('div', {}, 'If another of your GitLab accounts can, add it: the page then opens with it.'),
         el('button', {
           className: 'primary', onclick: addForThisPage,
-          title: "Opens GitLab's sign-in in this tab and keeps your saved accounts. Don't use GitLab's own Sign out link: it would end the saved sign-in.",
         }, '+ Add that account')));
     } else if (!s.accounts.length) {
       note.append(
@@ -93,7 +92,7 @@ function draw(s) {
     // The whole row of an account not in use switches to it; Use only says so. ✕ stays its own.
     list.append(
       el('div', { className: 'row' + (isActive ? ' active' : ' pick'), onclick: isActive ? null : () => act({ type: 'switch', name: a.name }) },
-        el('span', { className: 'name', title: a.name }, a.name),
+        el('span', { className: 'name' }, a.name),
         isActive
           ? el('span', { className: 'tag' }, s.signedOut ? 'signed out' : 'in use')
           : el('button', { className: 'use' }, 'Use'),
@@ -132,7 +131,6 @@ function draw(s) {
     const n = g.mrs.length;
     const open = !(s.folded || []).includes(g.path.toLowerCase());
     const address = 'https://gitlab.com/' + g.path;
-    const openTitle = 'Open gitlab.com/' + g.path + (several ? ' as ' + g.account : '');
     const inner = [
       anyMrs ? el('span', { className: 'chev' + (n ? '' : ' none') }) : '',
       // A project reads as its name, the way one knows a repo; its group only tells two of a name apart.
@@ -142,15 +140,15 @@ function draw(s) {
     ];
     const row = n
       ? el('button', {
-        className: 'proj', ariaExpanded: String(open), title: (open ? 'Hide' : 'Show') + ' its merge requests',
+        className: 'proj', ariaExpanded: String(open), title: (open ? 'Hide' : 'Show') + ' merge requests',
         onclick: () => act({ type: 'fold', path: g.path }),
       }, ...inner)
-      : el('a', { className: 'proj', href: address, title: openTitle, onclick: (e) => { e.preventDefault(); openProject(g.path); } }, ...inner);
+      : el('a', { className: 'proj', href: address, title: 'Open project', onclick: (e) => { e.preventDefault(); openProject(g.path); } }, ...inner);
     return el('div', { className: 'group' },
       el('div', { className: 'projrow' },
         row,
-        n ? el('a', { className: 'go', href: address, title: openTitle, onclick: (e) => { e.preventDefault(); openProject(g.path); } }, '↗') : '',
-        el('button', { className: 'x', title: 'Remove from this list', onclick: () => act({ type: 'forget', path: g.path }) }, '✕')),
+        n ? el('a', { className: 'go', href: address, title: 'Open project', onclick: (e) => { e.preventDefault(); openProject(g.path); } }, '↗') : '',
+        el('button', { className: 'x', title: 'Remove', onclick: () => act({ type: 'forget', path: g.path }) }, '✕')),
       ...(open ? g.mrs.map(mrRow) : []));
   }));
 }
@@ -171,7 +169,7 @@ function mrRow(m) {
   const left = m.finishedAt ? 86400000 - (Date.now() - Math.max(m.seenDoneAt || Date.now(), m.at)) : 0;
   const row = el('div', { className: 'mrrow' + newsClass([m]) + (m.finishedAt ? ' done' : '') },
     el('a', {
-      className: 'mr', href: `https://gitlab.com/${m.project}/-/merge_requests/${m.iid}`, title: 'Open merge request ' + ref,
+      className: 'mr', href: `https://gitlab.com/${m.project}/-/merge_requests/${m.iid}`, title: 'Open merge request',
       onclick: (e) => { e.preventDefault(); openMr(m); },
     },
       el('div', { className: 'top' },
@@ -179,7 +177,7 @@ function mrRow(m) {
         m.status ? el('span', { className: 'st st-' + m.status }, MR_STATUS[m.status] || m.status) : ''),
       el('div', { className: 'sub muted' }, el('span', {}, base),
         m.finishedAt ? el('span', { className: 'leaves' }, `goes away ${left > 12 * 3600000 ? 'tomorrow' : 'today'}`) : '')),
-    el('button', { className: 'x', title: 'Remove from this list', onclick: () => act({ type: 'forgetMr', project: m.project, iid: m.iid }) }, '✕'));
+    el('button', { className: 'x', title: 'Remove', onclick: () => act({ type: 'forgetMr', project: m.project, iid: m.iid }) }, '✕'));
   Object.assign(row.dataset, { project: m.project, iid: m.iid });
   return row;
 }

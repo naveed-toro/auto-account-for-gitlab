@@ -384,7 +384,7 @@ async function showBadge() {
   try {
     await chrome.action.setBadgeBackgroundColor({ color: !news.length ? '#2f2f35' : needsYou ? '#b45f06' : '#2e7d32' });
     await chrome.action.setBadgeText({ text: news.length ? String(news.length) : active ? badgeText(active, Object.keys(accounts)) : '' });
-    await chrome.action.setTitle({ title: news.length ? `${who}. ${news.length} merge request${news.length > 1 ? 's' : ''} changed` : who });
+    await chrome.action.setTitle({ title: news.length ? `${news.length} merge request${news.length > 1 ? 's' : ''} changed` : who });
   } catch {}
 }
 
@@ -435,7 +435,16 @@ chrome.webRequest.onBeforeRequest.addListener(
 async function markStuck(tabId, url) {
   const { stuckTabs = {} } = await chrome.storage.session.get('stuckTabs');
   await chrome.storage.session.set({ stuckTabs: { ...stuckTabs, [tabId]: url } });
-  try { await chrome.action.setBadgeText({ tabId, text: '?' }); } catch {}
+  await showStuck(tabId);
+}
+
+// The tab's own "?" and what the icon says over it. The browser drops both once the tab's next page loads.
+const STUCK_TITLE = 'No saved account can open this page';
+async function showStuck(tabId) {
+  try {
+    await chrome.action.setBadgeText({ tabId, text: '?' });
+    await chrome.action.setTitle({ tabId, title: STUCK_TITLE });
+  } catch {}
 }
 
 async function clearStuck(tabId) {
@@ -443,7 +452,10 @@ async function clearStuck(tabId) {
   if (!(tabId in stuckTabs)) return;
   delete stuckTabs[tabId];
   await chrome.storage.session.set({ stuckTabs });
-  try { await chrome.action.setBadgeText({ tabId, text: null }); } catch {}
+  try {
+    await chrome.action.setBadgeText({ tabId, text: null });
+    await chrome.action.setTitle({ tabId, title: await chrome.action.getTitle({}) });
+  } catch {}
 }
 
 // The browser wipes a tab's own badge once its page has loaded, which can be after the 404 was seen: so the
@@ -451,7 +463,7 @@ async function clearStuck(tabId) {
 chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   if (info.status !== 'complete') return;
   const { stuckTabs = {} } = await chrome.storage.session.get('stuckTabs');
-  if (tabId in stuckTabs) try { await chrome.action.setBadgeText({ tabId, text: '?' }); } catch {}
+  if (tabId in stuckTabs) await showStuck(tabId);
 });
 
 // Back from adding an account for a page none could open: open that page with it. True when it did.
