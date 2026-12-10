@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Auto Account for GitLab — last updated December 10, 2026*
+*Auto Account & MR Alerts for GitLab — last updated December 10, 2026*
 
 The short version: everything the extension knows stays in your browser, on your computer. Nothing is sent to me or to anyone else.
 

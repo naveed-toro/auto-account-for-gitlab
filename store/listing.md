@@ -7,13 +7,13 @@ Text for the Chrome Web Store and Microsoft Edge Add-ons, ready to paste. Each b
 **Name** (comes from `manifest.json`)
 
 ```
-Auto Account for GitLab
+Auto Account & MR Alerts for GitLab
 ```
 
 **Summary** (comes from `manifest.json`, at most 132 characters)
 
 ```
-Remembers several gitlab.com accounts and opens every link with the account that has access to it.
+Opens every GitLab link with the right account, and tells you when anything happens on your merge requests.
 ```
 
 **Category**
@@ -33,7 +33,7 @@ English
 ```
 Work with more than one GitLab account? Then you know this: you click a link and land on a 404. The page isn't gone. You're just signed in as the wrong account. Sign out, sign in, open the link again.
 
-Auto Account for GitLab ends that. Click the link, and the page opens with the account that can see it.
+Auto Account & MR Alerts for GitLab ends that. Click the link, and the page opens with the account that can see it.
 
 HOW IT WORKS
 • Sign in to each of your gitlab.com accounts once. Each is remembered on its own and stays ready to use.

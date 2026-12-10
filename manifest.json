@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Auto Account for GitLab",
+  "name": "Auto Account & MR Alerts for GitLab",
   "version": "1.0.0",
-  "description": "Remembers several gitlab.com accounts and opens every link with the account that has access to it.",
+  "description": "Opens every GitLab link with the right account, and tells you when anything happens on your merge requests.",
   "permissions": ["alarms", "cookies", "storage", "webRequest"],
   "host_permissions": ["https://gitlab.com/*"],
   "icons": {
@@ -13,7 +13,7 @@
   },
   "background": { "service_worker": "background.js" },
   "action": {
-    "default_title": "Auto Account for GitLab",
+    "default_title": "Auto Account & MR Alerts for GitLab",
     "default_popup": "popup.html",
     "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
   }

@@ -1,6 +1,6 @@
-# Auto Account for GitLab
+# Auto Account & MR Alerts for GitLab
 
-A Chrome extension that remembers several gitlab.com accounts and opens every link with the account that can see it.
+A Chrome extension that opens every gitlab.com link with the account that can see it, and tells you when anything happens on your merge requests.
 
 ## Why I built it
 

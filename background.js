@@ -1,4 +1,4 @@
-// Auto Account for GitLab — keeps one saved session per gitlab.com account and
+// Auto Account & MR Alerts for GitLab — keeps one saved session per gitlab.com account and
 // swaps them so each link opens with the account that can access it.
 
 const HOST = 'gitlab.com';
@@ -453,7 +453,7 @@ async function showBadge() {
   const { active, accounts, mergeRequests } = await getState();
   const news = mergeRequests.filter((m) => m.news && accounts[m.account]);
   const needsYou = news.some((m) => NEEDS_YOU.includes(m.status) || (m.did && m.did.needs));
-  const who = active ? 'GitLab: ' + active : 'Auto Account for GitLab';
+  const who = active ? 'GitLab: ' + active : 'Auto Account & MR Alerts for GitLab';
   try {
     await chrome.action.setBadgeBackgroundColor({ color: !news.length ? '#2f2f35' : needsYou ? '#b45f06' : '#2e7d32' });
     await chrome.action.setBadgeText({ text: news.length ? String(news.length) : active ? badgeText(active, Object.keys(accounts)) : '' });

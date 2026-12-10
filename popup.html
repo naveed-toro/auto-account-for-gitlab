@@ -5,7 +5,12 @@
 <style>
   [hidden] { display: none !important; }
   body { width: 360px; margin: 0; padding: 14px; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #1f1e24; }
-  h1 { font-size: 14px; margin: 0 0 10px; }
+  /* The name with the icon, as on the toolbar; "for GitLab" quieter, so the eye reads what it does first. */
+  .brand { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+  .brand img { flex: none; width: 22px; height: 22px; }
+  h1 { font-size: 14px; line-height: 1.3; margin: 0; }
+  h1 .amp { color: #6b4fbb; }
+  h1 .for { font-weight: 400; font-size: 12px; color: #737278; white-space: nowrap; }
   h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #737278; margin: 16px 0 6px; }
   /* Every row as tall as one with a Use button: nothing jumps on switching, and the add slot below matches. */
   .row { display: flex; align-items: center; gap: 8px; min-height: calc(1.45em + 10px); padding: 7px 8px; border: 1px solid #dcdcde; border-radius: 6px; margin-bottom: 6px; }
@@ -81,7 +86,7 @@
 </style>
 </head>
 <body>
-  <h1>Auto Account for GitLab</h1>
+  <div class="brand"><img src="icons/icon32.png" alt=""><h1>Auto Account <span class="amp">&amp;</span> MR Alerts <span class="for">for GitLab</span></h1></div>
   <div class="tip" id="tipLinks" hidden>Open any GitLab link: it opens with the right account.<button class="x" title="Close">✕</button></div>
   <div id="note"></div>
   <div id="accounts"></div>
