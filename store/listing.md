@@ -40,7 +40,7 @@ HOW IT WORKS
 • The first time a link gives a 404, the extension tries your other accounts. The one that opens the page is remembered for that group. If that account later loses access, the one that can open it takes over. Nothing to set up.
 • Next time, it switches straight away. No 404 on the way.
 • If none of your accounts can open a page, you go back to the account you started with, and the menu offers to add the account that can: sign in, and the page opens with it.
-• The menu lists your recent projects from all your accounts, with the merge requests you opened in each and where they stand: waiting for review, approved, merged. One click opens one with the right account.
+• The menu lists your recent projects from all your accounts, with the merge requests you opened in each and where they stand: waiting for review, changes requested, merged. One click opens one with the right account.
 • When one of your merge requests moves on, or someone comments on it, approves it or adds a commit, the toolbar badge shows it: green when approved or merged, orange when it needs you. A finished one leaves the list a day after you've seen it.
 • Otherwise the toolbar badge shows which account is in use. One click in the menu switches by hand.
 

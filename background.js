@@ -438,7 +438,7 @@ function badgeText(name, names) {
   return (newWord ? rest.slice(0, 2) : letters(name)[0] + rest[0]).toUpperCase();
 }
 
-// The badge: how many merge requests changed since the menu was last opened (green: approved or merged;
+// The badge: on how many merge requests something happened since the menu was last opened (green: approved or merged;
 // orange: one needs you, a comment too), else the letters of the account in use.
 async function showBadge() {
   const { active, accounts, mergeRequests } = await getState();
@@ -448,7 +448,7 @@ async function showBadge() {
   try {
     await chrome.action.setBadgeBackgroundColor({ color: !news.length ? '#2f2f35' : needsYou ? '#b45f06' : '#2e7d32' });
     await chrome.action.setBadgeText({ text: news.length ? String(news.length) : active ? badgeText(active, Object.keys(accounts)) : '' });
-    await chrome.action.setTitle({ title: news.length ? `${news.length} merge request${news.length > 1 ? 's' : ''} changed` : who });
+    await chrome.action.setTitle({ title: news.length ? `Something new on ${news.length} merge request${news.length > 1 ? 's' : ''}` : who });
   } catch {}
 }
 
