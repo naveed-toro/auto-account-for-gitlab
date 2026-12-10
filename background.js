@@ -144,19 +144,27 @@ async function api(path) {
 }
 
 // One word for where a merge request stands, as its author sees it.
-function mrStatus(m, reviewers) {
+function mrStatus(m, reviewers, approved) {
   if (m.state === 'merged' || m.state === 'closed') return m.state;
   if (m.draft) return 'draft';
   if (m.has_conflicts) return 'conflict';
   const seen = new Set(reviewers.map((r) => r.state));
   if (seen.has('requested_changes')) return 'changes';
-  if (seen.has('approved')) return 'approved';
+  if (approved || seen.has('approved')) return 'approved';
   if (seen.has('reviewed')) return 'reviewed';
   return 'waiting';
 }
 
+// Approved, as its notes (newest first) tell: anyone may approve, not only a reviewer, and a reviewer's
+// state shows only that reviewer's own approval. GitLab writes these notes in English.
+function approvedIn(notes) {
+  const last = notes.find((x) => x.system && /^(un)?approved this merge request/.test(x.body));
+  return Boolean(last && last.body.startsWith('approved'));
+}
+
 // Asks GitLab where the signed-in account's unfinished merge requests stand: true when one changed.
-// One request per project, plus the reviewers of each open one; never while GitLab asked us to slow down.
+// One request per project, plus the reviewers and the newest notes of each open one; never while GitLab
+// asked us to slow down.
 // At most once a minute, unless one was never asked about yet.
 async function refreshMrs(account) {
   const { mrsAsked = {} } = await chrome.storage.session.get('mrsAsked');
@@ -170,12 +178,21 @@ async function refreshMrs(account) {
     const iids = todo.filter((m) => m.project === project).map((m) => 'iids[]=' + m.iid).join('&');
     try {
       for (const m of await api(`projects/${id}/merge_requests?${iids}&per_page=100`)) {
-        const asked = m.state === 'opened' && !m.draft && !m.has_conflicts;
+        const open = m.state === 'opened';
+        const asked = open && !m.draft && !m.has_conflicts;
         const reviewers = asked
           ? await api(`projects/${id}/merge_requests/${m.iid}/reviewers`).catch((e) => { if (e.paused) throw e; return []; })
           : [];
+        // Its newest notes: comments, approvals, commits, by anyone (20 are plenty between two checks).
+        const notes = open
+          ? await api(`projects/${id}/merge_requests/${m.iid}/notes?sort=desc&order_by=created_at&per_page=20`)
+            .catch((e) => { if (e.paused) throw e; return null; })
+          : null;
+        // Without an answer about its notes, an approval seen before still stands.
+        const was = todo.find((t) => sameMr(t, { project, iid: m.iid })) || {};
+        const approved = notes ? approvedIn(notes) : was.status === 'approved';
         const done = m.state === 'merged' || m.state === 'closed';
-        found.push({ project, iid: m.iid, title: m.title, target: m.target_branch, status: mrStatus(m, reviewers),
+        found.push({ project, iid: m.iid, title: m.title, target: m.target_branch, status: mrStatus(m, reviewers, approved),
           finishedAt: done ? Date.parse(m.merged_at || m.closed_at || m.updated_at) : 0 });
       }
     } catch (e) {
