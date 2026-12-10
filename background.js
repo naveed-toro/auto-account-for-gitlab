@@ -78,16 +78,22 @@ function mrOf(urlStr) {
 // The merge requests opened here (GitLab opens one's page as soon as it is created), newest first,
 // each with the account that opened it and, once GitLab was asked, where it stands.
 // An open one stays until it is merged or closed. A finished one stays until its result has been seen
-// in the menu, then one more day (from the last time it was opened, if later), or until ✕.
+// in the menu, then one more day (from the last time it was opened, if later); never seen, a week after it
+// finished (or was last opened); or until ✕.
 const MR_KEEP = 30;
 const MR_SEEN_MS = 86400000;
+const MR_UNSEEN_MS = 7 * 86400000;
 const MR_TTL_MS = 60000; // at most once a minute per account when the menu opens
 const MR_EVERY_MIN = 5; // and every 5 minutes in the background, while one is still open
 const GOOD_NEWS = ['approved', 'merged'];
 const NEEDS_YOU = ['changes', 'reviewed', 'conflict', 'closed'];
 
 const sameMr = (a, b) => a.iid === b.iid && a.project.toLowerCase() === b.project.toLowerCase();
-const mrGone = (m) => m.finishedAt && m.seenDoneAt && Date.now() - Math.max(m.seenDoneAt, m.at) > MR_SEEN_MS;
+const mrGone = (m) => Boolean(m.finishedAt) && (m.seenDoneAt
+  ? Date.now() - Math.max(m.seenDoneAt, m.at) > MR_SEEN_MS
+  : Date.now() - Math.max(m.finishedAt, m.at) > MR_UNSEEN_MS);
+// Still asked about: an open one, and a closed one while it is in the list, since it can be reopened. Merged is final.
+const watched = (m) => !m.finishedAt || (m.status === 'closed' && !mrGone(m));
 // The ones the menu shows: of saved accounts, and not gone yet.
 const shownMrs = (st) => st.mergeRequests.filter((m) => st.accounts[m.account] && !mrGone(m));
 
@@ -102,10 +108,12 @@ async function addMr(url, account, at = Date.now()) {
   await scheduleChecks();
 }
 
-// Checks in the background only while there is an open merge request to follow.
+// Checks in the background only while there is an open merge request to follow, or a closed one in the list.
 async function scheduleChecks() {
   const st = await getState();
-  const follow = st.mergeRequests.some((m) => st.accounts[m.account] && !m.finishedAt);
+  // One that has left the list is dropped from storage too, not kept until the list next changes.
+  if (st.mergeRequests.some(mrGone)) await chrome.storage.local.set({ mergeRequests: st.mergeRequests.filter((m) => !mrGone(m)) });
+  const follow = st.mergeRequests.some((m) => st.accounts[m.account] && watched(m));
   const set = await chrome.alarms.get('mrs');
   if (follow && !set) await chrome.alarms.create('mrs', { periodInMinutes: MR_EVERY_MIN });
   if (!follow && set) await chrome.alarms.clear('mrs');
@@ -184,13 +192,13 @@ function othersDid(notes, after, me) {
 // News not seen yet adds up: the newest leads, the count grows, and it needs the author if any of it does.
 const addUp = (old, did) => (old ? { ...did, count: old.count + did.count, needs: old.needs || did.needs } : did);
 
-// Asks GitLab where the signed-in account's unfinished merge requests stand: true when one changed.
+// Asks GitLab where the signed-in account's open merge requests, and closed ones still listed, stand: true when one changed.
 // One request per project, plus the reviewers and the newest notes of each open one; never while GitLab
 // asked us to slow down.
 // At most once a minute, unless one was never asked about yet.
 async function refreshMrs(account) {
   const { mrsAsked = {} } = await chrome.storage.session.get('mrsAsked');
-  const todo = (await getState()).mergeRequests.filter((m) => m.account === account && !m.finishedAt);
+  const todo = (await getState()).mergeRequests.filter((m) => m.account === account && watched(m));
   if (!todo.length || (await pausedUntil())) return false;
   if (Date.now() - (mrsAsked[account] || 0) < MR_TTL_MS && todo.every((m) => m.checkedAt)) return false;
   await chrome.storage.session.set({ mrsAsked: { ...mrsAsked, [account]: Date.now() } });
@@ -207,8 +215,8 @@ async function refreshMrs(account) {
           ? await api(`projects/${id}/merge_requests/${m.iid}/reviewers`).catch((e) => { if (e.paused) throw e; return []; })
           : [];
         const was = todo.find((t) => sameMr(t, { project, iid: m.iid })) || {};
-        // Closed or merged since it was last asked about (the first answer aside).
-        const moved = Boolean(was.status) && done && !was.finishedAt;
+        // Closed, merged or reopened since it was last asked about (the first answer aside).
+        const moved = Boolean(was.status) && done !== Boolean(was.finishedAt);
         // Its newest notes: comments, approvals, commits, by anyone (20 are plenty between two checks); of one
         // just closed too, since the reason is often written just before.
         const notes = open || (moved && m.state === 'closed')
@@ -217,7 +225,7 @@ async function refreshMrs(account) {
           : null;
         // Without an answer about its notes, an approval seen before still stands.
         const approved = notes ? approvedIn(notes) : was.status === 'approved';
-        // Who closed or merged it: GitLab keeps this apart from the notes, as state events.
+        // Who closed, merged or reopened it: GitLab keeps this apart from the notes, as state events.
         const state = moved
           ? await api(`projects/${id}/merge_requests/${m.iid}/resource_state_events?per_page=100`)
             .then((events) => events.sort((a, b) => b.id - a.id)[0]).catch((e) => { if (e.paused) throw e; return null; })
@@ -240,6 +248,7 @@ async function refreshMrs(account) {
     const f = found.find((x) => sameMr(x, m));
     if (!f) return { ...m, checkedAt }; // asked, so not asked again at once; it keeps what it had
     const n = { ...m, title: f.title, target: f.target, status: f.status, finishedAt: f.finishedAt, checkedAt };
+    if (!n.finishedAt) delete n.seenDoneAt; // reopened: it stays in the list again
     if (['title', 'target', 'status', 'finishedAt'].some((k) => n[k] !== m[k])) changed = true;
     // News: it moved on since GitLab was last asked (the first answer, for one just opened, is not news).
     if (m.status && n.status !== m.status && [...GOOD_NEWS, ...NEEDS_YOU].includes(n.status)) n.news = true;
@@ -252,7 +261,7 @@ async function refreshMrs(account) {
         n.news = changed = true;
       }
     }
-    // Closed or merged: by someone else, news that says who; by the account itself, not news to it.
+    // Closed, merged or reopened: by someone else, news that says who; by the account itself, not news to it.
     if (f.moved && f.moved.user) {
       if (f.moved.user.username !== me) {
         n.did = addUp(n.did, { text: `${firstName(f.moved.user)} ${f.moved.state}`, count: 1, needs: f.moved.state === 'closed' });
