@@ -31,7 +31,7 @@ English
 **Description**
 
 ```
-Work with more than one GitLab account? Then you know this: you click a link and land on a 404. The page isn't gone. You're just signed in as the wrong account. Sign out, sign in, open the link again.
+Work with more than one GitLab™ account? Then you know this: you click a link and land on a 404. The page isn't gone. You're just signed in as the wrong account. Sign out, sign in, open the link again.
 
 Auto Account & MR Alerts for GitLab ends that. Click the link, and the page opens with the account that can see it.
 
@@ -54,7 +54,7 @@ The full code is on GitHub: https://github.com/naveed-toro/auto-account-for-gitl
 
 Works with gitlab.com, not with self-hosted GitLab.
 
-This extension is not affiliated, endorsed, sponsored, or approved with or by GitLab Inc. GitLab is a trademark of GitLab Inc.
+This extension is not affiliated, endorsed, sponsored, or approved with or by GitLab Inc. GITLAB is a trademark of GitLab Inc. in the United States and other countries and regions.
 ```
 
 **Homepage and support**
@@ -107,13 +107,14 @@ The extension works only on gitlab.com. It reads and sets gitlab.com cookies, wa
 No, I am not using remote code.
 ```
 
-**Data usage.** Tick these three, leave the rest empty:
+**Data usage.** Tick these four, leave the rest empty:
 
+- **Personally identifiable information**: the usernames of the saved accounts, and the first name of whoever last did something on a merge request (like "Mark"), until the user has seen it.
 - **Authentication information**: the saved gitlab.com cookies.
 - **Web history**: the gitlab.com groups the extension remembers, and the projects and merge requests in its recent list.
 - **Website content**: the titles and status of the merge requests in that list, and who last did what on one (like "Mark commented") until the user has seen it.
 
-All three stay on the user's device and are never sent anywhere. Tick all three certifications: the data is not sold, not used for anything unrelated to the single purpose, and not used for credit decisions.
+All four stay on the user's device and are never sent anywhere. Tick all three certifications: the data is not sold, not used for anything unrelated to the single purpose, and not used for credit decisions.
 
 **Privacy policy URL**
 

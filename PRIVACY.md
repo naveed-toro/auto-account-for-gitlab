@@ -12,6 +12,8 @@ The extension keeps this in your browser's local extension storage:
 - **Recent projects and merge requests.** The address of the last 10 projects you opened on gitlab.com (like `my-company/web-app`), the merge requests you opened there (number, title, target branch and where it stands), which account opened each, and which projects' merge request lists you closed. An open merge request stays until it is merged or closed; a finished one is dropped a day after you've seen it in the extension menu, or a week after it finished if you never open the menu. For the toolbar badge, it also notes which ones changed since you last opened the menu, and what someone else last did on each, in GitLab's words (like "Mark commented" or "Mark approved"), until you have seen it in the menu. It never keeps what a comment says.
 - **Which group opens with which account.** The first part of a gitlab.com address (a group or user name, like `my-company`) and the account that last opened it.
 - **Which account is in use right now.**
+- **Accounts you removed.** Their names, so that an account you removed is not saved again on its own while it is still signed in. The menu offers to remember it again.
+- **Which of the menu's tips you closed.**
 
 ## What it reads
 

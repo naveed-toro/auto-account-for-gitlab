@@ -1,4 +1,4 @@
-# Auto Account & MR Alerts for GitLab
+# Auto Account & MR Alerts for GitLab™
 
 A Chrome extension that opens every gitlab.com link with the account that can see it, and tells you when anything happens on your merge requests.
 
@@ -51,12 +51,13 @@ Full details: [privacy policy](PRIVACY.md).
 ## Limits
 
 - gitlab.com only, not self-hosted GitLab.
+- Merge requests of an account that is not in use are checked when you switch to it.
 - What it learns covers everything under the first part of an address (`gitlab.com/my-company/…`), not a single project.
 - If you press **Sign out** in GitLab, that saved session ends. Sign in to the account again and it is picked up on its own.
 
 ## Not affiliated with GitLab
 
-This extension is not affiliated, endorsed, sponsored, or approved with or by GitLab Inc. GitLab is a trademark of GitLab Inc.
+This extension is not affiliated, endorsed, sponsored, or approved with or by GitLab Inc. GITLAB is a trademark of GitLab Inc. in the United States and other countries and regions.
 
 ## License
 
