@@ -1,2 +1,5 @@
 # Local working notes and tests for AI-assisted work; never pushed.
 .sandbox/
+
+# The store ZIP that scripts/pack.ps1 makes.
+dist/

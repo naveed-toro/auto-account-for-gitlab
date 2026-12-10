@@ -55,6 +55,10 @@ Full details: [privacy policy](PRIVACY.md).
 - What it learns covers everything under the first part of an address (`gitlab.com/my-company/…`), not a single project.
 - If you press **Sign out** in GitLab, that saved session ends. Sign in to the account again and it is picked up on its own.
 
+## Store package
+
+To make the ZIP for the Chrome Web Store or Microsoft Edge Add-ons, run `powershell -File scripts\pack.ps1` in this folder. It puts only the files the extension runs on into `dist\`.
+
 ## Not affiliated with GitLab
 
 This extension is not affiliated, endorsed, sponsored, or approved with or by GitLab Inc. GITLAB is a trademark of GitLab Inc. in the United States and other countries and regions.

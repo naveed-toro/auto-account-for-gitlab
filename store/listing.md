@@ -2,6 +2,8 @@
 
 Text for the Chrome Web Store and Microsoft Edge Add-ons, ready to paste. Each block is one field.
 
+The package to upload is the ZIP that `scripts\pack.ps1` makes in `dist\`: it holds only the files the extension runs on.
+
 ## Store listing
 
 **Name** (comes from `manifest.json`)
