@@ -53,6 +53,10 @@
   .mr .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mr .sub { font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
   .mr .sub .leaves { font-size: 11px; font-style: italic; white-space: nowrap; padding-right: 2px; }
+  .mr .sub > span:first-child { flex: none; }
+  .mr .sub .did { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; padding-right: 2px; }
+  .news.good .did { color: #1d6b38; }
+  .news.needs .did { color: #94520a; }
   .st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; white-space: nowrap; background: #f0f0f2; color: #626168; }
   .st-merged, .st-approved { background: #e3f4e8; color: #1d6b38; }
   .st-changes { background: #fdf1dd; color: #94520a; }

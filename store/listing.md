@@ -41,12 +41,12 @@ HOW IT WORKS
 • Next time, it switches straight away. No 404 on the way.
 • If none of your accounts can open a page, you go back to the account you started with, and the menu offers to add the account that can: sign in, and the page opens with it.
 • The menu lists your recent projects from all your accounts, with the merge requests you opened in each and where they stand: waiting for review, approved, merged. One click opens one with the right account.
-• When one of your merge requests moves on, the toolbar badge shows it: green when approved or merged, orange when it needs you. A finished one leaves the list a day after you've seen it.
+• When one of your merge requests moves on, or someone comments on it, approves it or adds a commit, the toolbar badge shows it: green when approved or merged, orange when it needs you. A finished one leaves the list a day after you've seen it.
 • Otherwise the toolbar badge shows which account is in use. One click in the menu switches by hand.
 
 YOUR DATA STAYS WITH YOU
 • Your saved accounts stay in your browser, on your computer. Nothing is sent to the developer or anyone else.
-• The extension talks only to gitlab.com, to ask which account is signed in and where the merge requests in your list stand (every 5 minutes while one is open). No analytics, no tracking.
+• The extension talks only to gitlab.com, to ask which account is signed in and where the merge requests in your list stand and what was done on them (every 5 minutes while one is open). No analytics, no tracking.
 • It works only on gitlab.com and can't see any other site.
 
 OPEN SOURCE
@@ -74,7 +74,7 @@ Work on gitlab.com with your accounts: every GitLab link opens with the saved ac
 **Why `alarms`**
 
 ```
-While a merge request in the user's list is still open, the extension asks gitlab.com every 5 minutes where it stands, so the toolbar badge can tell the user when it is approved, merged or needs them. The alarm is removed when no open merge request is left.
+While a merge request in the user's list is still open, the extension asks gitlab.com every 5 minutes where it stands and what was done on it, so the toolbar badge can tell the user when it is approved, merged, commented on or needs them. The alarm is removed when no open merge request is left.
 ```
 
 **Why `cookies`**
@@ -98,7 +98,7 @@ To notice when a gitlab.com page starts loading, so the extension can switch to 
 **Why the host permission `https://gitlab.com/*`**
 
 ```
-The extension works only on gitlab.com. It reads and sets gitlab.com cookies, watches gitlab.com page loads, and asks gitlab.com's API which account is signed in and where the merge requests the user opened stand.
+The extension works only on gitlab.com. It reads and sets gitlab.com cookies, watches gitlab.com page loads, and asks gitlab.com's API which account is signed in and where the merge requests the user opened stand and what was done on them.
 ```
 
 **Remote code**
@@ -111,7 +111,7 @@ No, I am not using remote code.
 
 - **Authentication information**: the saved gitlab.com cookies.
 - **Web history**: the gitlab.com groups the extension remembers, and the projects and merge requests in its recent list.
-- **Website content**: the titles and status of the merge requests in that list.
+- **Website content**: the titles and status of the merge requests in that list, and who last did what on one (like "Mark commented") until the user has seen it.
 
 All three stay on the user's device and are never sent anywhere. Tick all three certifications: the data is not sold, not used for anything unrelated to the single purpose, and not used for credit decisions.
 

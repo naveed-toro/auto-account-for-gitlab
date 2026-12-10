@@ -162,6 +162,28 @@ function approvedIn(notes) {
   return Boolean(last && last.body.startsWith('approved'));
 }
 
+// A person as the menu names them: the first word of their GitLab name, "Mark" for "mark smith".
+function firstName(user) {
+  const name = (user.name || user.username).split(' ')[0];
+  return name[0].toUpperCase() + name.slice(1);
+}
+
+// What others did on it after the note seen last, as GitLab words it, cut short: "Mark commented",
+// "Mark approved", "Mark added 1 commit", "Mark changed title". The newest leads; the account's own notes
+// are not news to it. A comment, or an approval taken back, needs the author.
+function othersDid(notes, after, me) {
+  const fresh = notes.filter((x) => x.id > after && x.author.username !== me);
+  if (!fresh.length) return null;
+  const x = fresh[0];
+  const what = !x.system ? 'commented'
+    : x.body.split('\n')[0].replace(/<[^>]*>/g, '').split(' from ')[0].replace(' this merge request', '').trim();
+  return { text: firstName(x.author) + ' ' + what, count: fresh.length,
+    needs: fresh.some((y) => !y.system || y.body.startsWith('unapproved')) };
+}
+
+// News not seen yet adds up: the newest leads, the count grows, and it needs the author if any of it does.
+const addUp = (old, did) => (old ? { ...did, count: old.count + did.count, needs: old.needs || did.needs } : did);
+
 // Asks GitLab where the signed-in account's unfinished merge requests stand: true when one changed.
 // One request per project, plus the reviewers and the newest notes of each open one; never while GitLab
 // asked us to slow down.
@@ -179,21 +201,29 @@ async function refreshMrs(account) {
     try {
       for (const m of await api(`projects/${id}/merge_requests?${iids}&per_page=100`)) {
         const open = m.state === 'opened';
+        const done = m.state === 'merged' || m.state === 'closed';
         const asked = open && !m.draft && !m.has_conflicts;
         const reviewers = asked
           ? await api(`projects/${id}/merge_requests/${m.iid}/reviewers`).catch((e) => { if (e.paused) throw e; return []; })
           : [];
-        // Its newest notes: comments, approvals, commits, by anyone (20 are plenty between two checks).
-        const notes = open
+        const was = todo.find((t) => sameMr(t, { project, iid: m.iid })) || {};
+        // Closed or merged since it was last asked about (the first answer aside).
+        const moved = Boolean(was.status) && done && !was.finishedAt;
+        // Its newest notes: comments, approvals, commits, by anyone (20 are plenty between two checks); of one
+        // just closed too, since the reason is often written just before.
+        const notes = open || (moved && m.state === 'closed')
           ? await api(`projects/${id}/merge_requests/${m.iid}/notes?sort=desc&order_by=created_at&per_page=20`)
             .catch((e) => { if (e.paused) throw e; return null; })
           : null;
         // Without an answer about its notes, an approval seen before still stands.
-        const was = todo.find((t) => sameMr(t, { project, iid: m.iid })) || {};
         const approved = notes ? approvedIn(notes) : was.status === 'approved';
-        const done = m.state === 'merged' || m.state === 'closed';
+        // Who closed or merged it: GitLab keeps this apart from the notes, as state events.
+        const state = moved
+          ? await api(`projects/${id}/merge_requests/${m.iid}/resource_state_events?per_page=100`)
+            .then((events) => events.sort((a, b) => b.id - a.id)[0]).catch((e) => { if (e.paused) throw e; return null; })
+          : null;
         found.push({ project, iid: m.iid, title: m.title, target: m.target_branch, status: mrStatus(m, reviewers, approved),
-          finishedAt: done ? Date.parse(m.merged_at || m.closed_at || m.updated_at) : 0 });
+          finishedAt: done ? Date.parse(m.merged_at || m.closed_at || m.updated_at) : 0, notes, moved: state });
       }
     } catch (e) {
       if (e.paused) return false; // one project GitLab won't answer for does not stop the others
@@ -201,7 +231,8 @@ async function refreshMrs(account) {
   }
   // The answer belongs to the account only if it is still the one signed in.
   if ((await identify()) !== account) return false;
-  const { mergeRequests: mrs } = await getState();
+  const { mergeRequests: mrs, accounts } = await getState();
+  const me = (accounts[account] || {}).username || account;
   const checkedAt = Date.now();
   let changed = false;
   const next = mrs.map((m) => {
@@ -212,6 +243,22 @@ async function refreshMrs(account) {
     if (['title', 'target', 'status', 'finishedAt'].some((k) => n[k] !== m[k])) changed = true;
     // News: it moved on since GitLab was last asked (the first answer, for one just opened, is not news).
     if (m.status && n.status !== m.status && [...GOOD_NEWS, ...NEEDS_YOU].includes(n.status)) n.news = true;
+    // News too: anything someone else did on it. The first answer only marks the newest note.
+    if (f.notes) {
+      n.noteId = f.notes.reduce((top, x) => Math.max(top, x.id), m.noteId || 0);
+      const did = m.noteId === undefined ? null : othersDid(f.notes, m.noteId, me);
+      if (did) {
+        n.did = addUp(n.did, did);
+        n.news = changed = true;
+      }
+    }
+    // Closed or merged: by someone else, news that says who; by the account itself, not news to it.
+    if (f.moved && f.moved.user) {
+      if (f.moved.user.username !== me) {
+        n.did = addUp(n.did, { text: `${firstName(f.moved.user)} ${f.moved.state}`, count: 1, needs: f.moved.state === 'closed' });
+        n.news = changed = true;
+      } else if (!m.news && !n.did) delete n.news;
+    }
     return n;
   });
   await chrome.storage.local.set({ mergeRequests: next.filter((m) => !mrGone(m)) });
@@ -392,11 +439,11 @@ function badgeText(name, names) {
 }
 
 // The badge: how many merge requests changed since the menu was last opened (green: approved or merged;
-// orange: one needs you), else the letters of the account in use.
+// orange: one needs you, a comment too), else the letters of the account in use.
 async function showBadge() {
   const { active, accounts, mergeRequests } = await getState();
   const news = mergeRequests.filter((m) => m.news && accounts[m.account]);
-  const needsYou = news.some((m) => NEEDS_YOU.includes(m.status));
+  const needsYou = news.some((m) => NEEDS_YOU.includes(m.status) || (m.did && m.did.needs));
   const who = active ? 'GitLab: ' + active : 'Auto Account for GitLab';
   try {
     await chrome.action.setBadgeBackgroundColor({ color: !news.length ? '#2f2f35' : needsYou ? '#b45f06' : '#2e7d32' });
@@ -763,7 +810,7 @@ const commands = {
     const now = Date.now();
     const next = mrs.map((m) => {
       if (!shown.some((x) => sameMr(x, m))) return m;
-      const { news, ...rest } = m;
+      const { news, did, ...rest } = m;
       return m.finishedAt && !m.seenDoneAt ? { ...rest, seenDoneAt: now } : rest;
     });
     await chrome.storage.local.set({ mergeRequests: next });

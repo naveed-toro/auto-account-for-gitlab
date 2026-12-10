@@ -16,7 +16,7 @@ Now I just click the link. If it belongs to the other account, the extension swi
 - **Your recent projects and merge requests, from every account.** The menu lists the projects you opened last, each with the account that opened it. Under each project are the merge requests you opened there, with one word for where each stands: *Waiting for review*, *Approved*, *Changes requested*, *Merged* and so on. An open one stays until it is merged or closed; a finished one goes away a day after you've seen it in the menu. Like a folder, a project with merge requests opens and closes their list with a click, and ↗ beside it opens the project. Everything opens with the right account; ✕ takes it off the list.
 - **Knows a real 404.** If none of your accounts can open the page, it puts you back on the account you started with.
 - **Helps when no saved account can open a page.** The icon shows **?** on that tab, and the menu offers to add the account that can. Sign in with it in that tab, and the page opens again with it; its group is remembered for that account.
-- **Tells you when a merge request moves on.** While one in the list is still open, the extension asks GitLab every 5 minutes where it stands. When one moves on, the toolbar badge shows how many: green when approved or merged, orange when it needs you (changes requested, new comments, a conflict, or closed). Opening the menu shows which, and clears the number.
+- **Tells you when anything happens on a merge request.** While one in the list is still open, the extension asks GitLab every 5 minutes about it. When it moves on, or someone else does anything on it (a comment, an approval, a new commit, closing or merging it), the toolbar badge shows how many changed: green when approved or merged, orange when it needs you (a comment, an approval taken back, changes requested, a conflict, or closed). *Approved* counts anyone's approval, a reviewer's or not. What you do yourself is not news. Opening the menu shows which, what happened and who did it (*Mark commented*, *Mark merged*), and clears the number.
 - **Shows who you are.** Otherwise the toolbar badge shows the first two letters of the account in use.
 
 ## Install
@@ -42,7 +42,7 @@ GitLab answers 404 for a private page you can't access. That 404 is the signal t
 ## Privacy
 
 - Your cookies stay on your computer, in the extension's local storage. Nothing is sent anywhere.
-- The extension talks only to gitlab.com, to ask who is signed in and where the merge requests in your list stand: when you open the menu, and every 5 minutes while one of them is still open. No analytics, no other servers.
+- The extension talks only to gitlab.com, to ask who is signed in, where the merge requests in your list stand and what was done on them: when you open the menu, and every 5 minutes while one of them is still open. No analytics, no other servers.
 - Saved sessions are stored unencrypted, just like the browser's own cookies. Anyone who can use your browser profile can use them, so don't install it on a shared computer.
 - The only warning Chrome shows for it is "Read and change your data on gitlab.com". That is what it needs to swap gitlab.com cookies. It can't see any other site, not even the addresses of your other tabs.
 

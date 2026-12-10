@@ -155,15 +155,16 @@ function draw(s) {
 }
 
 // A merge request under its project: its title, where it stands, and the branch it goes to.
-// News is green when it is good (approved, merged), orange when it needs you.
+// News is green when it is good (approved, merged), orange when it needs you (a comment too).
 const NEEDS_YOU = ['changes', 'reviewed', 'conflict', 'closed'];
 function newsClass(mrs) {
   const news = mrs.filter((m) => m.news);
-  return !news.length ? '' : news.some((m) => NEEDS_YOU.includes(m.status)) ? ' news needs' : ' news good';
+  return !news.length ? '' : news.some((m) => NEEDS_YOU.includes(m.status) || (m.did && m.did.needs)) ? ' news needs' : ' news good';
 }
 
 // A merge request under its project: its title, where it stands, and the branch it goes to. One that
-// changed is lit up once; a finished one is quiet and says when it leaves the list.
+// changed is lit up once, with what someone else did on it; a finished one is quiet and says when it
+// leaves the list.
 function mrRow(m) {
   const ref = '!' + m.iid;
   const base = m.target ? `${ref} → ${m.target}` : ref;
@@ -177,7 +178,8 @@ function mrRow(m) {
         el('span', { className: 'title' }, m.title || 'Merge request ' + ref),
         m.status ? el('span', { className: 'st st-' + m.status }, MR_STATUS[m.status] || m.status) : ''),
       el('div', { className: 'sub muted' }, el('span', {}, base),
-        m.finishedAt ? el('span', { className: 'leaves' }, `goes away ${left > 12 * 3600000 ? 'tomorrow' : 'today'}`) : '')),
+        m.did ? el('span', { className: 'did' }, m.did.text + (m.did.count > 1 ? ` (+${m.did.count - 1})` : ''))
+          : m.finishedAt ? el('span', { className: 'leaves' }, `goes away ${left > 12 * 3600000 ? 'tomorrow' : 'today'}`) : '')),
     el('button', { className: 'x', title: 'Remove', onclick: () => act({ type: 'forgetMr', project: m.project, iid: m.iid }) }, '✕'));
   Object.assign(row.dataset, { project: m.project, iid: m.iid });
   return row;
