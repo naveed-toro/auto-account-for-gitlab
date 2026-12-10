@@ -12,15 +12,6 @@
   h1 .amp { color: #6b4fbb; }
   h1 .for { font-weight: 400; font-size: 12px; color: #737278; white-space: nowrap; }
   h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #737278; margin: 16px 0 6px; }
-  /* Every row as tall as one with a Use button: nothing jumps on switching, and the add slot below matches. */
-  .row { display: flex; align-items: center; gap: 8px; min-height: calc(1.45em + 10px); padding: 7px 8px; border: 1px solid #dcdcde; border-radius: 6px; margin-bottom: 6px; }
-  .row.active { border-color: #6b4fbb; background: #f4f0ff; }
-  .row.pick { cursor: pointer; }
-  .row.pick:hover { border-color: #b9a7e8; background: #faf9fd; }
-  .row.pick:hover .use { border-color: #6b4fbb; color: #6b4fbb; }
-  .row.active.pick:hover { border-color: #6b4fbb; background: #ebe4fb; }
-  .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tag { font-size: 11px; color: #6b4fbb; font-weight: 600; }
   button { font: inherit; padding: 4px 10px; border: 1px solid #bfbfc3; border-radius: 5px; background: #fff; cursor: pointer; }
   button:hover { background: #f0f0f2; }
   button.primary { background: #6b4fbb; border-color: #6b4fbb; color: #fff; width: 100%; padding: 7px; margin-top: 4px; }
@@ -29,20 +20,40 @@
   button.x:hover { background: #f0f0f2; }
   .note { background: #fdf1dd; border-radius: 6px; padding: 8px; margin-bottom: 8px; }
   .muted { color: #737278; }
-  /* An empty slot under the accounts, the size of one (padding = a row's + its button's): where the next account goes. */
-  button.add { display: flex; align-items: center; width: 100%; margin-bottom: 6px; padding: 12px 8px; border: 1px dashed #b9a7e8; border-radius: 6px; background: none; color: #6b4fbb; font-weight: 600; text-align: left; }
-  button.add:hover, button.add:focus-visible { border-color: #6b4fbb; background: #f4f0ff; outline: none; }
+  /* Accounts: one line of chips, set up once, so they take little room. The one in use is filled; a click on
+     another switches to it. A chip's ✕ shows on its corner only where the pointer is, so nothing moves. */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+  #accounts { display: contents; }
+  .chip { position: relative; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; max-width: 100%; padding: 5px 11px; border: 1px solid #dcdcde; border-radius: 16px; background: #fff; color: #1f1e24; font-weight: 600; line-height: 1.3; }
+  .chip .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip.pick { cursor: pointer; }
+  .chip.pick:hover, .chip.pick:focus-visible { border-color: #6b4fbb; background: #f4f0ff; outline: none; }
+  .chip.active { border-color: #6b4fbb; background: #6b4fbb; color: #fff; }
+  .chip.active::before { content: '✓'; font-size: 11px; }
+  .chip.active.pick:hover, .chip.active.pick:focus-visible { border-color: #5a3fa8; background: #5a3fa8; }
+  .chip.active.out { border-color: #e3b46c; background: #fdf1dd; color: #94520a; }
+  .chip.active.out::before { content: '!'; font-weight: 700; }
+  .chip .x { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; padding: 0; border: 1px solid #c9c7d0; border-radius: 50%; background: #fff; color: #626168; font-size: 9px; line-height: 14px; text-align: center; visibility: hidden; }
+  .chip:hover .x, .chip:focus-within .x { visibility: visible; }
+  .chip .x:hover { background: #f0f0f2; color: #1f1e24; }
+  /* The next account's slot, after the last chip; with none yet, the one thing to do, as wide as the menu. */
+  button.chip.plus { border-style: dashed; border-color: #b9a7e8; background: none; color: #6b4fbb; }
+  button.chip.plus:hover, button.chip.plus:focus-visible { border-color: #6b4fbb; background: #f4f0ff; outline: none; }
+  button.chip.plus.first { width: 100%; padding: 10px 12px; border-radius: 8px; }
   /* The same slot while the new account's sign-in is awaited: a click goes to that tab. */
-  .add.waiting { box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: calc(1.45em + 26px); margin-bottom: 6px; padding: 7px 8px; border: 1px dashed #b9a7e8; border-radius: 6px; color: #6b4fbb; cursor: pointer; }
-  .add.waiting:hover { border-color: #6b4fbb; background: #f4f0ff; }
-  .add.waiting span { flex: 1; }
+  .chip.waiting { padding: 3px 4px 3px 11px; border-style: dashed; border-color: #b9a7e8; color: #6b4fbb; font-weight: 400; cursor: pointer; }
+  .chip.waiting:hover { border-color: #6b4fbb; background: #f4f0ff; }
+  .chip.waiting button { padding: 1px 8px; border-radius: 12px; font-size: 12px; }
   .projrow { display: flex; align-items: center; gap: 2px; }
   .proj { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 5px 6px; margin-left: -6px; border-radius: 5px; color: inherit; text-decoration: none; }
   .proj:hover, .proj:focus-visible { background: #f4f0ff; outline: none; }
   /* Name and its count read together; the account stands apart on the right. */
   .proj .path { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .proj .acc { margin-left: auto; padding-left: 8px; font-size: 12px; white-space: nowrap; }
-  .group { margin-bottom: 4px; }
+  .proj .acc { margin-left: auto; padding-left: 8px; font-size: 12px; white-space: nowrap; color: #9a99a0; }
+  .group { margin-bottom: 8px; }
+  /* A project's and a merge request's ✕ show only on the row the pointer is on: one at a time, not a column of them. */
+  .group .x { visibility: hidden; }
+  .projrow:hover .x, .mrrow:hover .x, .group .x:focus-visible { visibility: visible; }
   button.proj { border: none; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; align-items: center; }
   .proj .chev { flex: none; width: 10px; height: 10px; display: flex; align-items: center; justify-content: center; margin-right: -2px; }
   .proj .chev::before { content: ''; width: 5px; height: 5px; border: solid #737278; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
@@ -51,18 +62,18 @@
   .proj .count { flex: none; font-size: 12px; white-space: nowrap; }
   .projrow .go { flex: none; padding: 2px 7px; border-radius: 5px; color: #6b4fbb; text-decoration: none; }
   .projrow .go:hover, .projrow .go:focus-visible { background: #f4f0ff; outline: none; }
-  .mrrow { display: flex; align-items: center; gap: 2px; margin-left: 12px; }
-  .mr { flex: 1; min-width: 0; display: block; padding: 3px 6px; border-radius: 5px; color: inherit; text-decoration: none; }
-  .mr:hover, .mr:focus-visible { background: #f4f0ff; outline: none; }
+  /* Each merge request is a card of its own under its project: grey while nothing is new on it. */
+  .mrrow { display: flex; align-items: center; gap: 2px; margin-left: 14px; }
+  .mrrow + .mrrow { margin-top: 6px; }
+  .mr { flex: 1; min-width: 0; display: block; padding: 7px 10px; border-radius: 8px; background: #f5f5f7; color: inherit; text-decoration: none; line-height: 1.35; }
+  .mr:hover, .mr:focus-visible { background: #ececf0; outline: none; }
   .mr .top { display: flex; align-items: baseline; gap: 8px; }
   .mr .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mr .sub { font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
+  .mr .sub { font-size: 12px; display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; }
   .mr .sub .leaves { font-size: 11px; font-style: italic; white-space: nowrap; padding-right: 2px; }
   .mr .sub > span:first-child { flex: none; }
-  .mr .sub .did { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; padding-right: 2px; }
-  .news.good .did { color: #1d6b38; }
-  .news.needs .did { color: #94520a; }
-  .st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; white-space: nowrap; background: #f0f0f2; color: #626168; }
+  .mr .sub .did { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 2px; }
+  .st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; white-space: nowrap; background: #e8e8ec; color: #626168; }
   .st-merged, .st-approved { background: #e3f4e8; color: #1d6b38; }
   .st-changes { background: #fdf1dd; color: #94520a; }
   .st-conflict { background: #fde8e7; color: #b42318; }
@@ -74,24 +85,31 @@
   .tip .badge { display: inline-block; min-width: 14px; padding: 0 4px; border-radius: 8px; background: #2e7d32; color: #fff; font-size: 10px; font-weight: 700; text-align: center; line-height: 15px; }
   #tipMrs { margin-top: 8px; }
   h2 .checked { float: right; text-transform: none; letter-spacing: 0; font-weight: normal; }
-  .mrrow.news.good .mr { background: #e9f5ec; }
-  .mrrow.news.needs .mr { background: #fdf1dd; }
-  .mrrow.news .st { background: #fff; }
+  /* News not seen yet: a light purple card (the extension's colour), a bold title and who did what, like an
+     unread message. The tag alone carries the colour of where it stands; the dot carries the icon's: orange
+     when it needs you, green when it is good. Seen once, it is a grey card again. */
+  .mrrow.news .mr { background: #efeafb; }
+  .mrrow.news .mr:hover, .mrrow.news .mr:focus-visible { background: #e6dff8; }
+  .mrrow.news .title { font-weight: 600; }
+  .mrrow.news .did { color: #1f1e24; }
+  .mrrow.news .st-waiting, .mrrow.news .st-draft, .mrrow.news .st-closed { background: #fff; }
   .mrrow.news .title::before, .count.news::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 6px 1px 0; }
   .news.good .title::before, .count.news.good::before { background: #2e7d32; }
   .news.needs .title::before, .count.news.needs::before { background: #b45f06; }
   .mrrow.done .title { color: #737278; }
-  .mrrow.done .st { background: #f0f0f2; color: #737278; }
-  .mrrow.done .st-merged { background: #eef6f0; color: #3d7a4f; }
+  .mrrow.done .st { background: #e8e8ec; color: #737278; }
+  .mrrow.done .st-merged { background: #eaf4ed; color: #3d7a4f; }
 </style>
 </head>
 <body>
   <div class="brand"><img src="icons/icon32.png" alt=""><h1>Auto Account <span class="amp">&amp;</span> MR Alerts <span class="for">for GitLab</span></h1></div>
   <div class="tip" id="tipLinks" hidden>Open any GitLab link: it opens with the right account.<button class="x" title="Close">✕</button></div>
   <div id="note"></div>
-  <div id="accounts"></div>
-  <button class="add" id="addAnother">+ Add another account</button>
-  <div class="add waiting" id="waiting" hidden><span>Waiting for sign-in…</span><button id="cancelAdd">Cancel</button></div>
+  <div class="chips">
+    <div id="accounts"></div>
+    <button class="chip plus" id="addAnother" title="Add another account">+ Add</button>
+    <div class="chip waiting" id="waiting" hidden><span>Waiting for sign-in…</span><button id="cancelAdd">Cancel</button></div>
+  </div>
   <section id="recentBox">
     <h2>Recent projects &amp; merge requests <span id="checked" class="checked"></span></h2>
     <div id="recent"></div>

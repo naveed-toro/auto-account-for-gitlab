@@ -251,23 +251,26 @@ async function refreshMrs(account) {
     if (!n.finishedAt) delete n.seenDoneAt; // reopened: it stays in the list again
     if (['title', 'target', 'status', 'finishedAt'].some((k) => n[k] !== m[k])) changed = true;
     // News: it moved on since GitLab was last asked (the first answer, for one just opened, is not news).
-    if (m.status && n.status !== m.status && [...GOOD_NEWS, ...NEEDS_YOU].includes(n.status)) n.news = true;
+    let fresh = false;
+    if (m.status && n.status !== m.status && [...GOOD_NEWS, ...NEEDS_YOU].includes(n.status)) n.news = fresh = true;
     // News too: anything someone else did on it. The first answer only marks the newest note.
     if (f.notes) {
       n.noteId = f.notes.reduce((top, x) => Math.max(top, x.id), m.noteId || 0);
       const did = m.noteId === undefined ? null : othersDid(f.notes, m.noteId, me);
       if (did) {
         n.did = addUp(n.did, did);
-        n.news = changed = true;
+        n.news = changed = fresh = true;
       }
     }
     // Closed, merged or reopened: by someone else, news that says who; by the account itself, not news to it.
     if (f.moved && f.moved.user) {
       if (f.moved.user.username !== me) {
         n.did = addUp(n.did, { text: `${firstName(f.moved.user)} ${f.moved.state}`, count: 1, needs: f.moved.state === 'closed' });
-        n.news = changed = true;
+        n.news = changed = fresh = true;
       } else if (!m.news && !n.did) delete n.news;
     }
+    // When it last moved: with the last visit, it decides its place in the menu, the newest first.
+    if (fresh) n.newsAt = checkedAt;
     return n;
   });
   await chrome.storage.local.set({ mergeRequests: next.filter((m) => !mrGone(m)) });

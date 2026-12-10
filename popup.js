@@ -74,10 +74,13 @@ function draw(s) {
     }
   }
 
-  // An empty slot under the accounts adds the next one, the first too; while a sign-in is awaited it says so.
+  // A slot after the accounts adds the next one, the first too; while a sign-in is awaited it says so.
   // (Not while the note above offers the same for this page.)
   $('addAnother').hidden = Boolean(s.adding) || s.stuck;
-  $('addAnother').textContent = s.accounts.length ? '+ Add another account' : '+ Add your GitLab account';
+  // Short beside the chips, its tooltip saying the rest; with none yet, the words say it all.
+  $('addAnother').textContent = s.accounts.length ? '+ Add' : '+ Add your GitLab account';
+  $('addAnother').title = s.accounts.length ? 'Add another account' : '';
+  $('addAnother').classList.toggle('first', !s.accounts.length);
   $('waiting').hidden = !s.adding;
 
   // Accounts
@@ -85,15 +88,19 @@ function draw(s) {
   list.replaceChildren();
   for (const a of s.accounts) {
     const isActive = a.name === s.active;
-    // The whole row of an account picks it; Use only says so. ✕ stays its own. The account in use, too,
-    // where that shows something: off GitLab, its click opens GitLab's home with it.
+    const out = isActive && s.signedOut;
+    // A click on an account's chip picks it; ✕ stays its own. The account in use, too, where that shows
+    // something: off GitLab, its click opens GitLab's home with it.
     const pick = !isActive || !onGitlab;
     list.append(
-      el('div', { className: 'row' + (isActive ? ' active' : '') + (pick ? ' pick' : ''), onclick: pick ? () => use(a.name) : null },
+      el('div', {
+        className: 'chip' + (isActive ? ' active' : '') + (out ? ' out' : '') + (pick ? ' pick' : ''),
+        title: out ? 'In use, signed out of GitLab' : isActive ? 'In use' : 'Use ' + a.name,
+        tabIndex: pick ? 0 : -1, role: pick ? 'button' : '',
+        onclick: pick ? () => use(a.name) : null,
+        onkeydown: pick ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); use(a.name); } } : null,
+      },
         el('span', { className: 'name' }, a.name),
-        isActive
-          ? el('span', { className: 'tag' }, s.signedOut ? 'signed out' : 'in use')
-          : el('button', { className: 'use' }, 'Use'),
         el('button', {
           className: 'x', title: 'Remove',
           onclick: (e) => { e.stopPropagation(); act({ type: 'remove', name: a.name }); },
@@ -107,12 +114,15 @@ function draw(s) {
   const several = s.accounts.length > 1;
   const groups = new Map(); // project, lower case -> { path, account, at, mrs }
   for (const r of s.recent || []) groups.set(r.path.toLowerCase(), { ...r, mrs: [] });
-  for (const m of s.mrs || []) {
+  // As in a chat list, the one something last happened on comes first: one's own visit, or someone else's
+  // comment, approval or merge. Seen, it keeps its place, so nothing jumps between two looks.
+  const last = (m) => Math.max(m.at, m.newsAt || 0);
+  for (const m of [...(s.mrs || [])].sort((a, b) => last(b) - last(a))) {
     const key = m.project.toLowerCase();
-    if (!groups.has(key)) groups.set(key, { path: m.project, account: m.account, at: m.at, mrs: [] });
+    if (!groups.has(key)) groups.set(key, { path: m.project, account: m.account, at: last(m), mrs: [] });
     const g = groups.get(key);
     g.mrs.push(m);
-    g.at = Math.max(g.at, m.at);
+    g.at = Math.max(g.at, last(m));
   }
   // The five newest projects, and any older one that still has a merge request to follow.
   const projects = [...groups.values()].sort((a, b) => b.at - a.at).filter((g, i) => i < 5 || g.mrs.length);
@@ -154,8 +164,7 @@ function draw(s) {
   }));
 }
 
-// A merge request under its project: its title, where it stands, and the branch it goes to.
-// News is green when it is good (approved, merged), orange when it needs you (a comment too).
+// News is good (approved, merged) or needs you (a comment too): the dot says which, as the icon does.
 const NEEDS_YOU = ['changes', 'reviewed', 'conflict', 'closed'];
 function newsClass(mrs) {
   const news = mrs.filter((m) => m.news);
